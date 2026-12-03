@@ -40,11 +40,39 @@
   <section class="refl-body"><div class="wrap">
     <aside class="toc post-index">
       <p>Posts</p>
-      <a href="#post-3" class="on"><span>#3</span>Who Gives Feedback When No One Is There?</a>
+      <a href="#post-4" class="on"><span>#4</span>What the Grader Forgave</a>
+      <a href="#post-3"><span>#3</span>Who Gives Feedback When No One Is There?</a>
       <a href="#post-2"><span>#2</span>When Thoughts Come Before Words</a>
       <a href="#post-1"><span>#1</span>Connecting New Learning to What We Already Know</a>
     </aside>
     <div class="article-main">
+
+      <article class="post" id="post-4">
+        <div class="post-head">
+          <span class="post-num">Post #4</span>
+          <h2>What the Grader Forgave: A Reflection on Changing My Mind</h2>
+          <p class="post-meta">3 min read · On AI grading, holistic vs. analytic rubrics, and testing my own assumptions</p>
+        </div>
+        <figure class="post-cover"><img src="assets/reflections/post-4-cover.svg" alt="Illustration: a single score dial pinned at 10 beside a panel of four separate criteria bars, one of which falls short and is marked with an X"></figure>
+        <blockquote class="post-quote">A standard holds only if the scoring makes it impossible to pass without it.</blockquote>
+        <div class="post-body">
+          <p>When we moved Dartmouth’s <em>Foundations of Implementation Science</em> from a four-week live Canvas course to a self-paced, three-module Coursera course, I thought the redesign would be the hard part. Coursera’s review asked for module-level objectives, a practice item in each module, feedback on practice, and AI-graded assignments. So we split one overloaded Week 1 assignment in the order a practitioner reasons: problem first, evidence second. In 1.2, learners define a practice gap as a problem, not a solution. In 1.3, they find the evidence and make a provisional choice of evidence-based intervention (EBI). I treated the AI grader as a separate, technical step: if the rubric described the objectives clearly, the AI would apply it.</p>
+          <p>It did not, and every error was lenient. In Round 1, only 10 of 18 calibrated samples (practice submissions we wrote to deserve a known score) landed in range. A 1.2 statement made up entirely of disease-burden data scored 10; the grader took disease statistics for an evidence-practice gap. A 1.3 brief with no EBI choice scored 8.9, because the grader decided the choice was “implicit.” That was not a misread. It filled in what the learner had not written, in a way no instructor should.</p>
+          <p>My first fix was better wording. Round 2 kept the holistic rubric, one overall judgment, and rewrote the prompts, descriptions and AI instructions, adding explicit caps. The burden-only statement dropped to 7.9, but the no-source statement and the no-EBI brief both rose from 8.9 to 10. My best effort at clarity had moved the errors around, not reduced them. The grader’s own words showed me why: the missing source “would typically constrain the score; however, all other criteria … are strongly met.” It named the cap and overrode it. I had probably treated a structure problem as a reading problem.</p>
+          <p>Round 3 switched to an analytic rubric: four criteria, each scored separately and summed to 10, with 8.0 to pass, and core gaps that fail on their own. All 18 samples landed in range. The burden-only statement went from 10, to 7.9, to 4.25, and the feedback said why. I now think this is not only an AI problem. Any generous rater, human or machine, can let strength in one place cover weakness in another. And leniency misleads: a 10 on a burden statistic tells a learner their reasoning is sound when the course’s central idea has not landed.</p>
+          <p>Still, I hold 18 of 18 loosely. We adjusted the point values against these same samples and rewrote the instructions along with the structure, so I cannot say which change did the work. Some gaps still pass: a 1.2 statement with no desired improvement scores 8.0, the same forgiveness I thought I had designed out. If I started over, I would change one thing per round, write fresh samples the scoring was never tuned on, run each several times, and test with real learner submissions.</p>
+          <p>I came into this project believing that if I explained the standard clearly enough, the grader would hold to it. I am leaving it believing that a standard holds only if the scoring makes it impossible to pass without it, and expecting my first fix to be wrong.</p>
+        </div>
+        <div class="post-takeaways">
+          <h3>Three ideas I’m carrying forward</h3>
+          <ul>
+            <li><strong>Structure before wording.</strong> If strength on one criterion can lift another, clearer instructions will not stop the forgiveness.</li>
+            <li><strong>Leniency is not kindness.</strong> A score that is too high tells a learner their reasoning works when it does not.</li>
+            <li><strong>Change one thing at a time.</strong> Otherwise I cannot tell what actually fixed the problem.</li>
+          </ul>
+        </div>
+        <p class="post-related">Related project: <a class="accent" href="project-coursera.html">From Canvas Classroom to Coursera →</a></p>
+      </article>
 
       <article class="post" id="post-3">
         <div class="post-head">

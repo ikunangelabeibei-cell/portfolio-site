@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdf3f4"/><stop offset=".6" stop-color="#fbe8eb"/><stop offset="1" stop-color="#f6dde2"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#A51C30" stop-opacity=".18"/><stop offset="1" stop-color="#A51C30" stop-opacity="0"/></radialGradient></defs>
+<rect width="1600" height="800" fill="url(#bg)"/>
+<circle cx="1110" cy="420" r="300" fill="url(#glow)"/>
+<!-- holistic: one dial, pinned at the top -->
+<g transform="translate(470,440)">
+  <circle r="200" fill="#fff" stroke="#1b2938" stroke-width="3"/>
+  <path d="M-150,0 A150,150 0 0 1 150,0" fill="none" stroke="#f4c6cd" stroke-width="22" stroke-linecap="round"/>
+  <path d="M-150,0 A150,150 0 0 1 150,0" fill="none" stroke="#A51C30" stroke-width="22" stroke-linecap="round" stroke-dasharray="471" stroke-dashoffset="0"/>
+  <line x1="0" y1="0" x2="128" y2="-50" stroke="#1b2938" stroke-width="6" stroke-linecap="round"/>
+  <circle r="14" fill="#1b2938"/>
+  <text x="0" y="96" text-anchor="middle" font-family="Georgia, serif" font-size="64" font-weight="700" fill="#A51C30">10</text>
+</g>
+<path d="M720,420 C790,380 850,380 900,410" fill="none" stroke="#A51C30" stroke-width="4" stroke-dasharray="4 14" stroke-linecap="round"/>
+<path d="M888,394 L908,414 L880,424" fill="none" stroke="#A51C30" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<!-- analytic: four separate criteria, one falls short -->
+<g transform="translate(940,230)" stroke="#1b2938" stroke-width="3">
+  <rect width="360" height="400" rx="18" fill="#fff"/>
+  <rect x="40" y="50" width="280" height="34" rx="8" fill="#fdf3f4"/><rect x="40" y="50" width="250" height="34" rx="8" fill="#f4c6cd"/>
+  <rect x="40" y="130" width="280" height="34" rx="8" fill="#fdf3f4"/><rect x="40" y="130" width="230" height="34" rx="8" fill="#f4c6cd"/>
+  <rect x="40" y="210" width="280" height="34" rx="8" fill="#fdf3f4"/><rect x="40" y="210" width="70" height="34" rx="8" fill="#A51C30"/>
+  <rect x="40" y="290" width="280" height="34" rx="8" fill="#fdf3f4"/><rect x="40" y="290" width="260" height="34" rx="8" fill="#f4c6cd"/>
+  <line x1="40" y1="356" x2="320" y2="356" stroke="#c9b9be"/>
+</g>
+<g transform="translate(1330,457)"><circle r="24" fill="#A51C30"/><path d="M-9,-9 L9,9 M9,-9 L-9,9" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g>
+<path d="M1390,190 Q1390,210 1410,210 Q1390,210 1390,230 Q1390,210 1370,210 Q1390,210 1390,190Z" fill="#c9a14a"/><path d="M300,180 Q300,192 312,192 Q300,192 300,204 Q300,192 288,192 Q300,192 300,180Z" fill="#A51C30"/>
+</svg>
