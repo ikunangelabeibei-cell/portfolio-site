@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdf3f4"/><stop offset=".6" stop-color="#fbe8eb"/><stop offset="1" stop-color="#f6dde2"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#A51C30" stop-opacity=".18"/><stop offset="1" stop-color="#A51C30" stop-opacity="0"/></radialGradient></defs>
+<rect width="1600" height="800" fill="url(#bg)"/>
+<circle cx="560" cy="400" r="320" fill="url(#glow)"/>
+<!-- trifold poster on a table -->
+<g stroke="#1b2938" stroke-width="3" stroke-linejoin="round">
+  <path d="M300,250 L440,220 L440,540 L300,560 Z" fill="#fff"/>
+  <path d="M440,220 L680,220 L680,540 L440,540 Z" fill="#fff"/>
+  <path d="M680,220 L820,250 L820,560 L680,540 Z" fill="#fff"/>
+  <rect x="250" y="560" width="620" height="22" rx="6" fill="#f4c6cd"/>
+</g>
+<rect x="490" y="250" width="140" height="22" rx="5" fill="#A51C30"/>
+<g fill="#f4c6cd"><rect x="470" y="300" width="180" height="12" rx="6"/><rect x="470" y="326" width="150" height="12" rx="6"/></g>
+<g transform="translate(475,370)"><rect x="0" y="90" width="34" height="50" fill="#f4c6cd"/><rect x="48" y="70" width="34" height="70" fill="#f4c6cd"/><rect x="96" y="20" width="34" height="120" fill="#A51C30"/><line x1="-6" y1="140" x2="140" y2="140" stroke="#1b2938" stroke-width="3"/></g>
+<g fill="#f4c6cd"><rect x="325" y="290" width="90" height="10" rx="5"/><rect x="325" y="314" width="70" height="10" rx="5"/><rect x="325" y="338" width="84" height="10" rx="5"/><rect x="705" y="290" width="90" height="10" rx="5"/><rect x="705" y="314" width="70" height="10" rx="5"/><rect x="705" y="338" width="84" height="10" rx="5"/></g>
+<!-- handouts -->
+<g stroke="#1b2938" stroke-width="2.5"><rect x="760" y="520" width="90" height="34" rx="3" fill="#fff" transform="rotate(-6 805 537)"/><rect x="270" y="522" width="90" height="34" rx="3" fill="#fff" transform="rotate(5 315 539)"/></g>
+<!-- speech bubbles: visitors arriving mid-story -->
+<g stroke="#1b2938" stroke-width="3" fill="#fff"><path d="M180,170 h120 a18,18 0 0 1 18,18 v44 a18,18 0 0 1 -18,18 h-70 l-24,22 v-22 h-26 a18,18 0 0 1 -18,-18 v-44 a18,18 0 0 1 18,-18z"/><path d="M820,110 h120 a18,18 0 0 1 18,18 v44 a18,18 0 0 1 -18,18 h-26 v22 l-24,-22 h-70 a18,18 0 0 1 -18,-18 v-44 a18,18 0 0 1 18,-18z"/></g>
+<g fill="#A51C30"><circle cx="216" cy="210" r="7"/><circle cx="240" cy="210" r="7"/><circle cx="264" cy="210" r="7"/></g>
+<text x="880" y="168" text-anchor="middle" font-family="Georgia, serif" font-size="52" font-weight="700" fill="#A51C30">?</text>
+<!-- magnifier over the grader's check -->
+<g transform="translate(1200,400)">
+  <rect x="-130" y="-150" width="260" height="300" rx="18" fill="#fff" stroke="#1b2938" stroke-width="3"/>
+  <rect x="-90" y="-105" width="180" height="16" rx="8" fill="#f4c6cd"/><rect x="-90" y="-72" width="140" height="16" rx="8" fill="#f4c6cd"/>
+  <path d="M-60,20 L-15,65 L70,-30" fill="none" stroke="#A51C30" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="70" cy="70" r="92" fill="none" stroke="#1b2938" stroke-width="12"/>
+  <line x1="136" y1="136" x2="210" y2="210" stroke="#1b2938" stroke-width="20" stroke-linecap="round"/>
+</g>
+<path d="M1450,170 Q1450,190 1470,190 Q1450,190 1450,210 Q1450,190 1430,190 Q1450,190 1450,170Z" fill="#c9a14a"/><path d="M150,600 Q150,612 162,612 Q150,612 150,624 Q150,612 138,612 Q150,612 150,600Z" fill="#A51C30"/>
+</svg>
