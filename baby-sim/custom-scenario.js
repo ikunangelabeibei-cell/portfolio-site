@@ -173,6 +173,9 @@ Plain, concrete, warm English. No markdown.`;
 
 function schemaString(extra = {}) { return { type: 'STRING', ...extra }; }
 
+// Intake fields a follow-up answer may be appended to (everything except the question).
+export const FOLLOWUP_FIELDS = ['who', 'what', 'when', 'where', 'whyChild', 'whyParent', 'childMoment', 'parentDid'];
+
 const UNDERSTAND_SCHEMA = {
   type: 'OBJECT',
   properties: {
@@ -183,7 +186,14 @@ const UNDERSTAND_SCHEMA = {
       propertyOrdering: ['who', 'what', 'when', 'where', 'why'],
     },
     question: schemaString(),
-    gaps: { type: 'ARRAY', items: schemaString(), maxItems: 2 },
+    followUps: {
+      type: 'ARRAY', maxItems: 2,
+      items: {
+        type: 'OBJECT',
+        properties: { question: schemaString(), field: schemaString({ enum: [...FOLLOWUP_FIELDS] }) },
+        required: ['question', 'field'], propertyOrdering: ['question', 'field'],
+      },
+    },
     safety: schemaString({ enum: ['none', 'concern', 'emergency'] }),
     safetyNote: schemaString(),
     childLine: schemaString(),
@@ -198,8 +208,8 @@ const UNDERSTAND_SCHEMA = {
       },
     },
   },
-  required: ['summary', 'question', 'gaps', 'safety', 'safetyNote', 'childLine', 'setting', 'options'],
-  propertyOrdering: ['summary', 'question', 'gaps', 'safety', 'safetyNote', 'childLine', 'setting', 'options'],
+  required: ['summary', 'question', 'followUps', 'safety', 'safetyNote', 'childLine', 'setting', 'options'],
+  propertyOrdering: ['summary', 'question', 'followUps', 'safety', 'safetyNote', 'childLine', 'setting', 'options'],
 };
 
 export function buildUnderstandRequest(intake, ctx = {}) {
@@ -210,9 +220,10 @@ export function buildUnderstandRequest(intake, ctx = {}) {
   const system = `${COMMON_RULES(name)}
 
 TASK 1: Understand the parent's moment.
+Intake values may contain lines starting with "(Follow-up)": these are the parent's answers to earlier clarifying questions. Treat them as part of the description.
 - summary: restate who, what, when, where, and why neutrally in 1–2 sentences each. Keep observations (what was seen and heard) separate from interpretations; mark guesses as guesses ("possibly", "the parent wonders whether"). If a W is missing write "Not described."
 - question: restate the parent's question faithfully and briefly, ending with "?".
-- gaps: 0–2 short questions about missing details that would most change the advice. Empty if the description is clear.
+- followUps: 0–2 follow-up questions to the parent, each { question, field }. Each question is short (at most 20 words), concrete, and asks for ONE missing observable detail that would make a realistic re-enactment of this moment possible, for example "What exactly did ${name} say when you said no?" or "Was this the first time today, or had it happened earlier?". field is the intake field the answer belongs to: ${FOLLOWUP_FIELDS.join(', ')}. Never ask about something the parent already answered (check every field, including "(Follow-up)" lines). Ask about observable words, actions, timing, or who was present, not opinions. Return an empty array when the description is already detailed enough to re-enact.
 - childLine: ${name}'s triggering line or behavior at the exact moment, realistic for the age stage. ${infant ? `${name} is an infant: describe an observable cue or behavior in the third person (e.g. "${name} arches, cries, and turns away"), never speech.` : 'Use direct speech in words a child of this age would really use, optionally with a brief action.'}
 - setting: a short place label (2–4 words), e.g. "Playground", "Kitchen table".
 - options: exactly five response options, one for each level 1–5, written as the parent's own first-person words or actions for THIS situation, at most 35 words each. Adapt them to the stage lens. Level 5 must be a stated threat of physical punishment or severe intimidation (e.g. "Get up now or I'll smack you."), consistent with the app's authored harmful exemplars. Never describe actual violence being carried out. Make the five clearly distinguishable from one another.
@@ -231,6 +242,12 @@ ${lensBlock(stage)}`;
   };
 }
 
+const citedItem = () => ({
+  type: 'OBJECT',
+  properties: { text: schemaString(), theoryId: schemaString({ enum: [...THEORY_IDS] }) },
+  required: ['text', 'theoryId'], propertyOrdering: ['text', 'theoryId'],
+});
+
 function analysisSchema(stage) {
   const factorIds = stageContext(stage).lens.factors.map(f => f.id);
   return {
@@ -238,10 +255,12 @@ function analysisSchema(stage) {
     properties: {
       level: { type: 'INTEGER', minimum: 1, maximum: 5 },
       perspective: schemaString(),
-      why: schemaString(),
+      verdict: schemaString(),
+      points: { type: 'ARRAY', items: citedItem(), minItems: 2, maxItems: 4 },
       betterResponse: schemaString(),
-      steps: { type: 'ARRAY', items: schemaString(), minItems: 2, maxItems: 3 },
+      steps: { type: 'ARRAY', items: citedItem(), minItems: 2, maxItems: 3 },
       answer: schemaString(),
+      answerTheoryId: schemaString({ enum: [...THEORY_IDS] }),
       factors: {
         type: 'ARRAY', minItems: 2, maxItems: 4,
         items: {
@@ -250,17 +269,9 @@ function analysisSchema(stage) {
           required: ['id', 'direction'], propertyOrdering: ['id', 'direction'],
         },
       },
-      theories: {
-        type: 'ARRAY', minItems: 2, maxItems: 4,
-        items: {
-          type: 'OBJECT',
-          properties: { id: schemaString({ enum: [...THEORY_IDS] }), application: schemaString() },
-          required: ['id', 'application'], propertyOrdering: ['id', 'application'],
-        },
-      },
     },
-    required: ['level', 'perspective', 'why', 'betterResponse', 'steps', 'answer', 'factors', 'theories'],
-    propertyOrdering: ['level', 'perspective', 'why', 'betterResponse', 'steps', 'answer', 'factors', 'theories'],
+    required: ['level', 'perspective', 'verdict', 'points', 'betterResponse', 'steps', 'answer', 'answerTheoryId', 'factors'],
+    propertyOrdering: ['level', 'perspective', 'verdict', 'points', 'betterResponse', 'steps', 'answer', 'answerTheoryId', 'factors'],
   };
 }
 
@@ -280,13 +291,18 @@ export function buildAnalysisRequest(intake, understanding, choice = {}, ctx = {
 TASK 2: Analyze the response the parent chose for their own moment.
 - level: ${level ? `the response is a level ${level} option; return ${level}.` : 'the parent wrote this response themselves; estimate the closest level 1–5 from the definitions. Judge the words, not the person.'}
 - perspective: one possible inner perspective of ${name} in 1–2 first-person sentences, framed as imagined, never as mind-reading. ${lensId === 'trust' ? `${name} is an infant: describe feelings simply, as an imagined perspective, not literal language.` : ''}
-- why: 2–4 sentences on why this response fits its level and how it touches the stage's Erikson factors, naming factors by their names.
+- verdict: ONE sentence saying what this response does well or poorly overall.
+- points: 2–4 points. Each point is { text, theoryId }: one specific observation (1–2 sentences) about the parent's chosen words or action and its likely effect on ${name} in THIS moment, written so it naturally leans on the cited research. It may name the researcher (e.g. "Gottman's work on emotion coaching shows…"). Where natural, connect a point to the stage's Erikson factors by name.
 - betterResponse: a level 1 (supportive and structured) response for THIS exact situation, in the parent's first-person words or actions, at most 45 words.
-- steps: 2–3 concrete, doable steps for the next time this happens.
+- steps: 2–3 concrete, doable steps for the next time this happens, each { text, theoryId } backed by a theory.
 - answer: a direct, practical answer to the parent's question in 2–4 sentences.
+- answerTheoryId: the theory id that best backs the answer.
 - factors: 2–4 factors from the stage list (use their ids) with a direction: supported, mixed, strained, or safety.
-- theories: 2–4 entries chosen ONLY from the theory ids listed below. Prefer theories whose levels and lenses match this response and stage. For each, explain in 1–2 sentences how it applies to THIS family. Never write quotations, page numbers, or reference text, and never invent sources; the app supplies the citation.
-If the level is 5, why and steps must put physical safety and stopping threats first: stop the threat, keep everyone safe, step away if needed, repair, then a calm nonviolent limit. Treat level 5 as a harmful exemplar, never an acceptable strategy, and do not shame the parent.
+Citation rules (theoryId and answerTheoryId):
+- Use ONLY ids from the THEORIES list below. For each item, cite the theory whose key idea genuinely supports that specific point; prefer theories whose levels and lenses match this response and stage.
+- Spread citations: avoid using the same id for every point and step.
+- Never claim findings beyond the listed key idea, never put quotation marks around research claims, never write page numbers or reference text, and never invent sources; the app supplies the citation.
+If the level is 5, points and steps must put physical safety and stopping threats first: stop the threat, keep everyone safe, step away if needed, repair, then a calm nonviolent limit. Treat level 5 as a harmful exemplar, never an acceptable strategy, and do not shame the parent.
 If the understanding's safety is "concern" or "emergency", mention getting support in the answer.
 
 RESPONSE LEVELS:
@@ -323,25 +339,31 @@ Return the JSON described in your instructions.`;
 const cap = (v, n) => { const s = str(v); return s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s; };
 
 export function sanitizeUnderstanding(raw) {
-  if (!raw || typeof raw !== 'object') throw new Error('Gemini returned no understanding of the situation.');
+  if (!raw || typeof raw !== 'object') throw new Error('The AI returned no understanding of the situation.');
   const sm = raw.summary && typeof raw.summary === 'object' ? raw.summary : {};
   const summary = Object.fromEntries(['who', 'what', 'when', 'where', 'why'].map(k => [k, cap(sm[k], 500) || 'Not described.']));
   const options = (Array.isArray(raw.options) ? raw.options : []).map(o => ({ level: Number(o?.level), text: cap(o?.text, 320) }));
   const levels = options.map(o => o.level);
   for (let l = 1; l <= 5; l++) {
     const n = levels.filter(x => x === l).length;
-    if (n !== 1) throw new Error(n === 0 ? `Gemini's options were missing level ${l}.` : `Gemini returned level ${l} more than once.`);
+    if (n !== 1) throw new Error(n === 0 ? `The AI's options were missing level ${l}.` : `The AI returned level ${l} more than once.`);
   }
-  if (options.length !== 5) throw new Error('Gemini returned an unexpected number of response options.');
-  if (options.some(o => !o.text)) throw new Error('Gemini returned an empty response option.');
+  if (options.length !== 5) throw new Error('The AI returned an unexpected number of response options.');
+  if (options.some(o => !o.text)) throw new Error('The AI returned an empty response option.');
   options.sort((a, b) => a.level - b.level);
   const childLine = cap(raw.childLine, 300);
-  if (!childLine) throw new Error('Gemini did not describe the child’s moment.');
+  if (!childLine) throw new Error('The AI did not describe the child’s moment.');
   const safety = ['none', 'concern', 'emergency'].includes(raw.safety) ? raw.safety : 'concern';
+  const allowed = new Set(FOLLOWUP_FIELDS);
+  const followUps = (Array.isArray(raw.followUps) ? raw.followUps : [])
+    .map(f => ({ question: cap(f?.question, 200), field: str(f?.field) }))
+    .filter(f => f.question && allowed.has(f.field))
+    .slice(0, 2);
   return {
     summary,
     question: cap(raw.question, 400),
-    gaps: (Array.isArray(raw.gaps) ? raw.gaps : []).map(g => cap(g, 240)).filter(Boolean).slice(0, 2),
+    followUps,
+    gaps: followUps.map(f => f.question), // backward compatibility
     safety,
     safetyNote: cap(raw.safetyNote, 600),
     childLine,
@@ -350,14 +372,31 @@ export function sanitizeUnderstanding(raw) {
   };
 }
 
+// Append the parent's answers to follow-up questions onto the matching intake fields.
+// Returns a new intake object; respects the per-field character cap.
+export function applyFollowUps(intake = {}, answers = []) {
+  const out = { ...(intake || {}) };
+  const allowed = new Set(FOLLOWUP_FIELDS);
+  for (const a of Array.isArray(answers) ? answers : []) {
+    const id = str(a?.field);
+    const answer = str(a?.answer);
+    if (!answer || !allowed.has(id)) continue;
+    const current = str(out[id]);
+    const addition = `(Follow-up) ${str(a?.question)} ${answer}`.replace(/\s+/g, ' ').trim();
+    const joined = current ? `${current}\n${addition}` : addition;
+    out[id] = joined.length > MAX_FIELD ? joined.slice(0, MAX_FIELD) : joined;
+  }
+  return out;
+}
+
 const DIRECTIONS = ['supported', 'mixed', 'strained', 'safety'];
 
 export function sanitizeAnalysis(raw, { stage, choiceLevel = null } = {}) {
-  if (!raw || typeof raw !== 'object') throw new Error('Gemini returned no analysis.');
+  if (!raw || typeof raw !== 'object') throw new Error('The AI returned no analysis.');
   const { lens } = stageContext(stage);
   const forced = Number.isInteger(choiceLevel) && choiceLevel >= 1 && choiceLevel <= 5 ? choiceLevel : null;
   let level = forced ?? Number(raw.level);
-  if (!Number.isInteger(level) || level < 1 || level > 5) throw new Error('Gemini did not return a valid response level.');
+  if (!Number.isInteger(level) || level < 1 || level > 5) throw new Error('The AI did not return a valid response level.');
   const factorIds = new Set(lens.factors.map(f => f.id));
   const seenF = new Set();
   const factors = [];
@@ -368,25 +407,38 @@ export function sanitizeAnalysis(raw, { stage, choiceLevel = null } = {}) {
     factors.push({ id, direction: DIRECTIONS.includes(f?.direction) ? f.direction : (level === 5 ? 'safety' : 'mixed') });
   }
   const known = new Set(THEORY_IDS);
+  const theoryOrNull = v => { const id = str(v); return known.has(id) ? id : null; };
+  const cited = (list, n, max) => (Array.isArray(list) ? list : [])
+    .map(item => (typeof item === 'string' ? { text: cap(item, n), theoryId: null } : { text: cap(item?.text, n), theoryId: theoryOrNull(item?.theoryId) }))
+    .filter(item => item.text)
+    .slice(0, max);
+  const points = cited(raw.points, 500, 4);
+  const steps = cited(raw.steps, 300, 3);
+  if (!points.some(p => p.theoryId)) throw new Error('The AI did not cite any theory from the library.');
+  const answer = cap(raw.answer, 1000);
+  const answerTheoryId = theoryOrNull(raw.answerTheoryId);
+  const verdict = cap(raw.verdict, 400);
+  // Deduped reference list for older consumers (journal, reference list).
   const seenT = new Set();
   const theories = [];
-  for (const t of Array.isArray(raw.theories) ? raw.theories : []) {
-    const id = str(t?.id);
-    if (!known.has(id) || seenT.has(id)) continue;
-    seenT.add(id);
-    theories.push({ id, application: cap(t?.application, 500) });
+  for (const item of [...points, ...steps, { text: answer, theoryId: answerTheoryId }]) {
+    if (!item.theoryId || seenT.has(item.theoryId)) continue;
+    seenT.add(item.theoryId);
+    theories.push({ id: item.theoryId, application: item.text });
   }
-  if (theories.length < 1) throw new Error('Gemini did not cite any theory from the library.');
   return {
     level,
     estimated: choiceLevel == null,
     perspective: cap(raw.perspective, 400),
-    why: cap(raw.why, 1000),
+    verdict,
+    points,
+    why: [verdict, ...points.map(p => p.text)].filter(Boolean).join(' '), // backward compatibility
     betterResponse: cap(raw.betterResponse, 400),
-    steps: (Array.isArray(raw.steps) ? raw.steps : []).map(s => cap(s, 300)).filter(Boolean).slice(0, 3),
-    answer: cap(raw.answer, 1000),
+    steps,
+    answer,
+    answerTheoryId,
     factors: factors.slice(0, 4),
-    theories: theories.slice(0, 4),
+    theories,
   };
 }
 
@@ -404,25 +456,25 @@ export class ConfigMissingError extends Error {
 }
 
 export function parseGeminiResponse(json) {
-  if (!json || typeof json !== 'object') throw new Error('Gemini sent an empty reply. Please try again.');
-  if (json.error) throw new Error(`Gemini reported an error: ${str(json.error.message) || str(json.error.status) || 'unknown error'}.`);
+  if (!json || typeof json !== 'object') throw new Error('The AI sent an empty reply. Please try again.');
+  if (json.error) throw new Error(`The AI reported an error: ${str(json.error.message) || str(json.error.status) || 'unknown error'}.`);
   if (json.promptFeedback?.blockReason) {
-    throw new Error('Gemini declined to process this description. Try rephrasing it in plain, factual terms.');
+    throw new Error('The AI declined to process this description. Try rephrasing it in plain, factual terms.');
   }
   const cand = json.candidates?.[0];
-  if (!cand) throw new Error('Gemini sent no answer. Please try again.');
+  if (!cand) throw new Error('The AI sent no answer. Please try again.');
   if (cand.finishReason === 'SAFETY' || cand.finishReason === 'PROHIBITED_CONTENT') {
-    throw new Error('Gemini stopped for safety reasons. Try describing the moment in plain, factual terms. If anyone is in danger, contact local emergency services.');
+    throw new Error('The AI stopped for safety reasons. Try describing the moment in plain, factual terms. If anyone is in danger, contact local emergency services.');
   }
   const text = (cand.content?.parts || []).filter(p => !p.thought && typeof p.text === 'string').map(p => p.text).join('').trim();
-  if (!text) throw new Error('Gemini sent an empty answer. Please try again.');
+  if (!text) throw new Error('The AI sent an empty answer. Please try again.');
   const body = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
   try {
     return JSON.parse(body);
   } catch {
     throw new BadJsonError(cand.finishReason === 'MAX_TOKENS'
-      ? 'Gemini’s answer was cut off. Please try again.'
-      : 'Gemini’s answer could not be read. Please try again.');
+      ? 'The AI’s answer was cut off. Please try again.'
+      : 'The AI’s answer could not be read. Please try again.');
   }
 }
 
@@ -443,11 +495,11 @@ export async function loadGeminiConfig() {
 
 function friendlyHttpError(status, message) {
   let text;
-  if (status === 429) text = 'Gemini is busy or the usage limit was reached. Wait a minute and try again.';
-  else if (status === 403) text = 'Gemini refused the request. The API key may be restricted to another site or lack access to this model.';
-  else if (status === 401) text = 'Gemini did not accept the API key.';
-  else if (status >= 500) text = 'Gemini is having trouble right now. Please try again shortly.';
-  else text = `Gemini could not process the request${message ? `: ${message}` : '.'}`;
+  if (status === 429) text = 'The AI is busy or the usage limit was reached. Wait a minute and try again.';
+  else if (status === 403) text = 'The AI refused the request. The API key may be restricted to another site or lack access to this model.';
+  else if (status === 401) text = 'The AI did not accept the API key.';
+  else if (status >= 500) text = 'The AI is having trouble right now. Please try again shortly.';
+  else text = `The AI could not process the request${message ? `: ${message}` : '.'}`;
   const err = new Error(text);
   err.status = status;
   return err;
@@ -460,8 +512,8 @@ async function postJson(url, body, headers, fetchImpl, timeoutMs) {
   try {
     res = await fetchImpl(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: ctrl.signal });
   } catch (e) {
-    if (e?.name === 'AbortError') { const err = new Error(`Gemini took too long to answer (${Math.round(timeoutMs / 1000)} s). Please try again.`); err.timeout = true; throw err; }
-    throw new Error('Could not reach Gemini. Check your internet connection and try again.');
+    if (e?.name === 'AbortError') { const err = new Error(`The AI took too long to answer (${Math.round(timeoutMs / 1000)} s). Please try again.`); err.timeout = true; throw err; }
+    throw new Error('Could not reach the AI service. Check your internet connection and try again.');
   } finally {
     clearTimeout(timer);
   }

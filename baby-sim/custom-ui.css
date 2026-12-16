@@ -114,3 +114,36 @@ body:is([data-phase="custom-intake"],[data-phase="custom-loading"],[data-phase="
 }
 .preset-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; background:#eef8f2; border:1px solid #cfe3d6; border-radius:8px; padding:10px 12px; margin:14px 0 4px; font-size:12px; line-height:1.5; color:#3f5f4b; }
 .preset-bar .text-button { flex:none; margin:0; }
+
+/* Guided 5W intake */
+.w-steps { list-style:none; display:flex; gap:4px; padding:0; margin:0 0 16px; }
+.w-steps li { flex:1; }
+.w-steps button { width:100%; border:0; border-top:4px solid var(--line); background:none; padding:6px 0 0; font-size:10px; font-weight:600; color:var(--muted); text-align:left; letter-spacing:.2px; }
+.w-steps .done button { border-color:var(--accent); color:var(--ink); cursor:pointer; }
+.w-steps .now button { border-color:var(--accent); color:var(--accent); }
+.w-steps button[disabled] { cursor:default; }
+.step-hint { font-size:14px !important; margin:-6px 0 14px !important; }
+.chip-row { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px; }
+#practice .chip { border:2px solid var(--line); background:#fff; border-radius:999px; padding:5px 11px; font-size:12px; color:var(--ink); line-height:1.3; }
+#practice .chip:hover { border-color:var(--accent); }
+#practice .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+.step-nav { display:grid; grid-template-columns:auto 1fr; gap:10px; margin:22px 0 8px; align-items:center; }
+.step-nav .retry { margin:0 !important; }
+.text-button.inline { display:inline; padding:0; font-size:inherit; text-decoration:underline; background:none; border:0; color:var(--accent); font-weight:600; }
+.follow-ups { background:#f2f7fd; border:1px solid #cfe0f2; border-radius:10px; padding:14px; margin:16px 0; }
+.follow-ups b { display:block; font-size:14px; margin-bottom:6px; }
+#practice .follow-ups label { margin:12px 0 6px; color:var(--ink); font-size:14px; font-weight:600; }
+/* Analysis with evidence woven into each point */
+.evidence-block { margin:18px 0; }
+#practice .evidence-block h3 { font-size:16px; margin:0 0 8px; color:var(--accent); }
+.verdict { font-size:15px; font-weight:600; margin:0 0 10px; }
+.evidence-point { padding:10px 0 12px; border-bottom:1px solid #eee6ea; }
+.evidence-point:last-child { border-bottom:0; }
+.evidence-point p, .better-way li p { margin:0 0 6px; font-size:14px; line-height:1.6; }
+.cite-inline { display:block; background:#f5f2fa; border-left:3px solid #7d6a98; border-radius:0 8px 8px 0; padding:8px 11px; font-size:12.5px; line-height:1.5; }
+.cite-who { display:block; font-weight:700; color:#4e3f66; font-size:12.5px; }
+.cite-finding { display:block; color:#4a4148; margin:2px 0 3px; }
+.cite-finding small { color:var(--muted); font-size:11px; }
+.cite-inline a { font-size:11px; }
+.better-way ol { padding-left:20px; } .better-way li { margin:10px 0; }
+.answer-box .cite-inline { margin-top:8px; background:#ece8f4; }
