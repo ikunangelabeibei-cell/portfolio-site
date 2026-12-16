@@ -1,6 +1,7 @@
 import { STAGES, STYLES, LENSES, SCENARIOS, SOURCES, getLens, getVariant, checkpointDirection, imaginedPerspective, responseExplanation, repairSuggestion } from './parenting-model.js';
 import { SCENE_INFO, STAGE_INFO } from './scene-content.js';
 export { STAGES, SCENARIOS } from './parenting-model.js';
+import { createCustomMode } from './custom-ui.js';
 
 const escapeHTML = value => String(value).replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
 const stageNote = 'The five age stages follow Erikson’s first five psychosocial tasks. Age boundaries are approximate, not developmental deadlines.';
@@ -119,6 +120,12 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     if (Array.isArray(saved)) journal = saved.filter(entry => entry && typeof entry.name === 'string' && Array.isArray(entry.turns) && entry.turns.every(t => t && typeof t.text === 'string')).slice(-30);
   } catch {}
 
+  const custom = createCustomMode({ G, run,
+    getStage: () => stage, setStage: value => { stage = value; if (!selected.variants[stage]) selected = SCENARIOS.find(s => s.variants[stage]); },
+    getName: () => name, setName: value => { name = value; },
+    addJournal: entry => { journal.push(entry); journal = journal.slice(-30); save(); },
+    rerender: () => render(), now: () => clock.now(), onPick: level => { sound.cue(`level${level}`); run(['jump', 11.6]); } });
+  const customEntry = '<button class="custom-entry" data-action="custom-start"><span aria-hidden="true">✍️</span><span><b>Your own situation</b><small>Describe a real moment you found hard and practise it with research-based feedback</small></span><span class="scene-arrow" aria-hidden="true">›</span></button>';
   const button = (text, action, css = 'opt') => `<button class="${css}" data-action="${action}">${text}</button>`;
   const named = text => String(text).replaceAll('Mia', name);
   const firstSentence = text => String(text).split(/(?<=[.!?])\s/)[0];
@@ -297,6 +304,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     header.querySelector('.header-actions').hidden = !inApp;
     nav.setAttribute('aria-current', G.phase === 'library' ? 'page' : 'false');
     panel.hidden = !inApp;
+    if (custom.isCustom(G.phase)) panel.innerHTML = custom.html();
     if (G.phase === 'welcome') panel.innerHTML = `
       <h1 class="logo">Baby Sim</h1>
       <p class="tagline">Practise real moments with a virtual baby or toddler.</p>
@@ -304,10 +312,12 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       <button class="retry step-btn" data-action="design"><i>1</i>Customize your baby</button>
       <button class="retry step-btn" data-action="library"><i>2</i>Choose a scene</button>
       <button class="next-btn big step-btn" data-scenario="${RECOMMENDED.id}" data-stage="${RECOMMENDED.stage}"><i>3</i>Play</button>
+      ${customEntry}
       <p class="fine">About 2 minutes a scene. No scores. Nothing leaves your browser. ${button('About the research','research','text-button inline')}</p>`;
     if (G.phase === 'library') panel.innerHTML = `
       <h2>Choose a scene</h2>
       <div class="age-toggle" role="tablist" aria-label="Age">${AGES.map(id => { const s = stageInfo(id); return `<button role="tab" aria-selected="${id === stage}" data-age="${id}"><b>${escapeHTML(s.short)}</b><small>${escapeHTML(s.ages)} yrs</small></button>`; }).join('')}</div>
+      ${customEntry}
       <div class="scene-grid">${sceneTiles()}</div>
       <div class="name-row"><label for="characterName">Child’s name</label><input id="characterName" maxlength="24" value="${escapeHTML(name)}" autocomplete="off">${button('Change look','design','text-button')}</div>`;
     if (G.phase === 'intro') panel.innerHTML = `
@@ -326,13 +336,14 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     }
     if (G.phase === 'analysis') panel.innerHTML = analysis();
     if (G.phase === 'summary') panel.innerHTML = summary();
-    if (G.phase === 'journal') panel.innerHTML = `<h2>Your journal</h2>${journal.length ? journal.slice().reverse().map(j => `<article class="ex-card"><header><b>${escapeHTML(j.name)}</b><small>${escapeHTML(j.date)}</small></header>${j.turns.map(h => `<p class="ex-you"><span>${escapeHTML(styleName(h))}</span>${escapeHTML(h.text)}</p>`).join('')}</article>`).join('') : '<p>Finish a scene and it shows up here. It stays in this browser.</p>'}<div class="sheet-actions">${button('All scenes','library','next-btn')}${journal.length ? button('Download','download','retry') : ''}</div>`;
+    if (G.phase === 'journal') panel.innerHTML = `<h2>Your journal</h2>${journal.length ? journal.slice().reverse().map(j => `<article class="ex-card"><header><b>${escapeHTML(j.name)}</b><small>${escapeHTML(j.date)}</small></header>${j.question ? `<p class="fine">Question: ${escapeHTML(j.question)}</p>` : ''}${j.turns.map(h => `<p class="ex-you"><span>${escapeHTML(styleName(h))}${h.aiEstimated ? ' · AI estimate' : ''}</span>${escapeHTML(h.text)}</p>${h.analysis?.betterResponse ? `<p class="fine">Better way: ${escapeHTML(h.analysis.betterResponse)}</p>` : ''}`).join('')}</article>`).join('') : '<p>Finish a scene and it shows up here. It stays in this browser.</p>'}<div class="sheet-actions">${button('All scenes','library','next-btn')}${journal.length ? button('Download','download','retry') : ''}</div>`;
     if (G.phase === 'research') panel.innerHTML = `<h2>What this is based on</h2><p>${stageNote}</p><p>The five response types come from a MAPS-based workbook. MAPS measures seven parenting practices; the five levels used here are an interpretation, not a clinical type. Baby and toddler examples adapt it for younger ages.</p><p>The hearts, reactions, and areas are written for reflection. They aren’t a test or a measurement.</p><ul class="source-list">${SOURCES.map(s => `<li><a href="${s.url}" target="_blank" rel="noopener">${s.title}</a></li>`).join('')}</ul><p><a href="research/parenting-development-review.md" target="_blank">Full article review</a></p><div class="sheet-actions">${G.chosen && history[round] ? button('Back to the scene','back-analysis','next-btn') : button('All scenes','library','next-btn')}</div>`;
     panel.scrollTop = 0;
     if (phaseChanged) {
       const heading = panel.querySelector('h1,h2,button');
       if (heading) { if (!/BUTTON/.test(heading.tagName)) heading.tabIndex = -1; heading.focus({preventScroll:true}); }
     }
+    if (custom.isCustom(G.phase)) custom.afterRender(phaseChanged);
   }
   function renderCustom() {
     customOpen = true;
@@ -341,13 +352,16 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   }
   function nextRound() { round++; order = shuffle(); comparing = false; G.chosen = null; G.phase = 'choose'; run(['jump',11.6]); render(); }
   panel.oninput = event => {
+    if (custom.isCustom(G.phase) && custom.onInput(event)) return;
     if (event.target.id === 'characterName') { name = event.target.value.trim().slice(0,24) || 'Mia'; }
   };
-  panel.onchange = event => { if (event.target.id === 'characterName') render(); };
+  panel.onchange = event => { if (custom.isCustom(G.phase) && custom.onChange(event)) return; if (event.target.id === 'characterName') render(); };
   panel.onclick = event => {
     const target = event.target.closest('button');
     if (!target || target.disabled) return;
     sound.click();
+    if (custom.isCustom(G.phase) && custom.onClick(target)) return;
+    if (target.dataset.action === 'custom-start') { custom.start(); return; }
     if (target.dataset.age) { stage = target.dataset.age; if (!selected.variants[stage]) selected = SCENARIOS.find(s => s.variants[stage]); decorate(); render(); panel.querySelector(`[data-age="${stage}"]`)?.focus(); return; }
     if (target.dataset.scenario) { start(target.dataset.scenario, target.dataset.stage || stage); return; }
     if (target.dataset.choice !== undefined) { choose(Number(target.dataset.choice)); return; }
@@ -406,6 +420,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     if (where === 'sound') { const on = sound.toggle(); soundBtn.innerHTML = on ? ICON.soundOn : ICON.soundOff; soundBtn.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on'); }
   };
   document.addEventListener('keydown', event => {
+    if (G.phase === 'custom-choose' && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey && !['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName)) { const p = 'abcde'.indexOf(event.key.toLowerCase()); if (p >= 0) custom.chooseByKey(p); return; }
     if (G.phase !== 'choose' || customOpen || event.repeat || event.metaKey || event.ctrlKey || event.altKey || ['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName)) return;
     const position = 'abcde'.indexOf(event.key.toLowerCase());
     if (position >= 0) choose(order[position]);
@@ -422,6 +437,14 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   const emo = { happy: 0, sad: 0, worried: 0, sob: 0, surprise: 0, comfort: 0, talk: 0, push: 0 };
   function targets(W) {
     const t = { happy: 0, sad: 0, worried: 0, sob: 0, surprise: 0, comfort: 0, talk: 0, push: 0 };
+    if (['custom-choose','custom-react','custom-analysis'].includes(G.phase)) {
+      const lv = custom.chosenLevel(), since = W - G.pickAt;
+      if (!lv) { t.worried = 0.6; t.sad = 0.3; t.push = 0.2; return t; }
+      if (lv === 1) { t.happy = 0.9; t.comfort = 1; } else if (lv === 2) { t.happy = 0.5; t.worried = 0.15; t.comfort = 0.7; }
+      else if (lv === 3) { t.worried = 0.95; t.sad = 0.25; } else if (lv === 4) { t.sad = 0.85; t.worried = 0.3; t.surprise = since < 0.8 ? 0.6 : 0; }
+      else { t.sad = 1; t.worried = 0.4; t.surprise = since < 1 ? 1 : 0; t.sob = ['infant','toddler'].includes(stage) ? 0.8 : 0.3; }
+      t.push = 0.2; return t;
+    }
     if (!['intro','choose','react','analysis'].includes(G.phase)) return t;
     const m = mood();
     t.sad = Math.max(0, Math.min(1, (45 - m) / 35)) * 0.8;
@@ -452,7 +475,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       const t = targets(W);
       const k = 1 - Math.exp(-dt * 3);
       for (const key in emo) emo[key] += (t[key] - emo[key]) * k;
-      return ['intro','choose','react','analysis'].includes(G.phase) ? { ...emo, hand: selected.id === 'milk' ? 'wipe' : 'pat' } : null;
+      return ['intro','choose','react','analysis','custom-choose','custom-react','custom-analysis'].includes(G.phase) ? { ...emo, hand: selected.id === 'milk' ? 'wipe' : 'pat' } : null;
     },
     update(t,W) {
       if (lastPhase !== G.phase) render();
@@ -467,7 +490,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       hudKey = key;
       // Speech bubble over the child: their line while choosing, their reply after a response.
       const reply = active()?.reply;
-      const bubbleText = G.phase === 'choose' && !customOpen ? speech() : G.phase === 'react' && reply && W > replyAt ? reply : '';
+      const bubbleText = G.phase === 'custom-choose' && !custom.writing() ? custom.childLine() : G.phase === 'choose' && !customOpen ? speech() : G.phase === 'react' && reply && W > replyAt ? reply : '';
       show(ui.bubble, !!bubbleText);
       if (bubbleText && ui.bubble.textContent !== bubbleText) ui.bubble.textContent = bubbleText;
       // Opening narration plays as captions over the scene.
