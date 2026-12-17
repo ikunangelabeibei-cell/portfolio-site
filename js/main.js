@@ -127,3 +127,12 @@ document.querySelectorAll('.viewer').forEach(v => {
     frame.src = b.dataset.src; if (open) open.href = b.dataset.src;
   }));
 });
+
+// Click-to-load video embeds
+document.querySelectorAll('.vid-facade').forEach(b => b.addEventListener('click', () => {
+  const f = document.createElement('iframe');
+  f.src = b.dataset.src; f.title = b.dataset.title || 'Video';
+  f.allow = 'autoplay; fullscreen'; f.allowFullscreen = true;
+  f.className = 'vid-frame';
+  b.replaceWith(f);
+}));
