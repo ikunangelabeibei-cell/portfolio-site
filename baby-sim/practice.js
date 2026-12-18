@@ -95,7 +95,8 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     <button data-nav="library" id="libraryBtn" class="icon-btn" aria-label="All scenes" title="All scenes">${ICON.grid}</button>
     <button data-nav="journal" class="icon-btn" aria-label="Journal" title="Journal">${ICON.book}</button>
     <button data-nav="help" class="icon-btn" aria-label="How it works" title="How it works">${ICON.help}</button>
-    <button data-nav="sound" class="icon-btn" aria-label="Turn sound on" title="Sound">${ICON.soundOff}</button></nav>`;
+    <button data-nav="sound" class="icon-btn" aria-label="Turn sound on" title="Sound">${ICON.soundOff}</button>
+    <a class="icon-btn lang-btn" href="../baby-sim-zh/" lang="zh-CN" aria-label="中文版" title="中文版">中</a></nav>`;
   document.body.append(header);
   const nav = header.querySelector('#libraryBtn');
   const soundBtn = header.querySelector('[data-nav="sound"]');

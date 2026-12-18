@@ -175,3 +175,6 @@ details.understood .w-summary { margin:8px 0 4px; }
 .row-tag.supported { background:#e3f4ea; } .row-tag.mixed { background:#fff3cd; } .row-tag.strained, .row-tag.safety { background:#fde5e8; }
 .evidence-block .perspective { font-style:italic; }
 @media (max-width:480px) { .glance-table tbody th { width:auto; } .glance-table td:nth-child(2) { white-space:normal; } }
+
+/* Language switch */
+.lang-btn { text-decoration:none; font:700 16px/1 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; }
