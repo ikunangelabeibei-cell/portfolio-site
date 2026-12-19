@@ -16,10 +16,18 @@ const MOOD_STEP = { level1:20, level2:10, level3:-8, level4:-18, level5:-26 };
 const MOODS = [[20,'非常难过'],[40,'难过'],[60,'有点不安'],[80,'慢慢平静'],[101,'很平静']];
 const moodWord = value => MOODS.find(([max]) => value < max)[1];
 const hearts = value => Math.max(0, Math.min(5, Math.round(value / 20)));
-const TIPS = [
-  '选你真的会说的那句话就好，这里没有分数。',
-  '随时可以返回，换一种回应试试。',
-];
+const TIPS = []; // No pop-up tips: each screen now says what to do in one line.
+// One plain sentence per response type, shown on the result screen.
+const LEVEL_SHORT = {
+  level1: '温和地接住情绪，讲清规则，再给一个下一步。这是最理想的做法。',
+  level2: '态度是温和的，但解释和引导少了一点。',
+  level3: '原本定好的规矩，在孩子哭闹时松动了。',
+  level4: '用指责、吼叫或施压让孩子听话。',
+  level5: '用打骂来威胁孩子，有伤害风险。先保证安全。',
+};
+const DIR_WORD = { supported: ['↑', '有帮助', 'good'], mixed: ['→', '一般', 'mixed'], strained: ['↓', '受影响', 'bad'], safety: ['⚠', '有安全风险', 'bad'] };
+// Every in-scene screen starts with the same header: which step, what it is, what to do.
+const stepHead = (n, title, hint, extra = '') => `<div class="step-head"><span class="step-no">第 ${n} 步 / 共 4 步${extra}</span><h2>${title}</h2>${hint ? `<p class="step-hint">${hint}</p>` : ''}</div>`;
 // Small line icons drawn inline so the interface needs no icon font.
 const svg = (body, label = '') => `<svg viewBox="0 0 24 24" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${body}</svg>`;
 const ICON = {
@@ -146,7 +154,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   const mood = () => moodAfter(history.length);
   const disclaimer = () => `<p class="fine">这只是一种可能的体验，不是预测。一个瞬间定义不了任何人。</p>`;
   const heartRow = (value, css = '') => `<span class="hearts ${css}" role="img" aria-label="${escapeHTML(name)}现在${moodWord(value)}">${Array.from({length: 5}, (_, i) => `<i class="${i < hearts(value) ? 'on' : ''}">${ICON.heart}</i>`).join('')}</span>`;
-  const delta = (before, after) => { const d = hearts(after) - hearts(before); return d > 0 ? `<span class="delta up">+${d} ${ICON.heart}</span>` : d < 0 ? `<span class="delta down">${d} ${ICON.heart}</span>` : '<span class="delta">没有变化</span>'; };
+  const delta = (before, after) => { const d = hearts(after) - hearts(before); return d > 0 ? `<span class="delta up">+${d} ${ICON.heart}</span>` : d < 0 ? `<span class="delta down">${d} ${ICON.heart}</span>` : '<span class="delta">不变</span>'; };
 
  const props = new THREE.Group(); scene.add(props);
  const add = (geo,color,x,y,z)=>{const m=mesh(geo,mat(color));m.position.set(x,y,z);props.add(m);return m;};
@@ -233,14 +241,19 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   const pill = style => style ? `<span class="stylepill" style="--pill:${style.color}">${style.name}</span>` : '<span class="stylepill" style="--pill:#8b7d83">未分类</span>';
   function areaChips(styleId, turn = moment()) {
     return lens().factors.filter(f => turn.focus.includes(f.id)).map(f => {
-      const d = checkpointDirection(styleId, f.id, true).label;
-      const kind = (d === 'Supported' || d === '有帮助') ? 'good' : (d === 'Mixed' || d === '好坏参半') ? 'mixed' : 'bad';
-      return `<span class="chip ${kind}" title="${escapeHTML(f.focus)}">${kind === 'good' ? '↑' : kind === 'mixed' ? '↔' : '↓'} ${escapeHTML(f.name)}</span>`;
+      const [arrow, word, kind] = DIR_WORD[checkpointDirection(styleId, f.id, true).kind] || DIR_WORD.mixed;
+      return `<li class="area ${kind}"><b>${escapeHTML(f.name)}</b><span>${arrow} ${word}</span></li>`;
     }).join('');
   }
+  const tipFor = (styleId, lens, turn) => {
+    const base = String(repairSuggestion(styleId, lens)).split(/比如[：:]/)[0].trim();
+    const best = turn?.choices?.[0];
+    return `${escapeHTML(base)}${styleId !== 'level1' && best ? `<span class="tip-example">比如这样说：${escapeHTML(named(best))}</span>` : ''}`;
+  };
+  const areaList = (styleId, turn) => `<ul class="area-list">${areaChips(styleId, turn)}</ul>`;
   function compareView() {
     const mine = active()?.approach;
-    return `<div class="sheet-head"><button class="icon-btn ghost" data-action="compare-close" aria-label="返回我的结果">${ICON.back}</button><h2>五种回应方式</h2></div>
+    return `<div class="sheet-head"><button class="icon-btn ghost" data-action="compare-close" aria-label="返回我的结果">${ICON.back}</button><h2>五种回应，结果各不同</h2></div><p class="step-hint">同一个时刻，五种说法。看看${escapeHTML(name)}分别会怎么反应。</p>
       <div class="compare-row">${STYLES.map((style, k) => `<article class="compare-card ${style.id === mine ? 'mine' : ''}">${pill(style)}${style.id === mine ? '<small class="mine-tag">你选的是这个</small>' : ''}
         <p class="compare-said">${escapeHTML(choices()[k])}</p>
         ${replyFor(round, style.id) ? `<p class="compare-reply">${escapeHTML(replyFor(round, style.id))}</p>` : ''}
@@ -253,14 +266,15 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     const last = round === turnLimit - 1;
     const canExtend = last && turnLimit === 3 && (info()?.extraTurns?.length || 0) > 0;
     const before = moodAfter(round), after = moodAfter(round + 1);
-    return `<div class="sheet-head">${pill(style)}${delta(before, after)}</div>
-      <h2 class="feel-quote">“${imaginedPerspective(style?.id, lensId())}”</h2>
-      <p class="feel-note">${escapeHTML(name)}可能的感受${stage === 'infant' ? '（想象）' : ''}</p>
-      <div class="chips">${areaChips(style?.id)}</div>
-      <p class="next-step"><b>${style?.id === 'level5' ? '安全第一' : '试试'}</b> ${repairSuggestion(style?.id,lensId())}</p>
-      <div class="sheet-actions">${button(last ? '完成场景' : '下一步','next','next-btn')}${button('换一种回应试试','retry','retry')}</div>
-      <div class="sheet-links">${button('对比五种回应','compare','text-button')}${canExtend ? button('继续（再来 2 轮）','extend','text-button') : ''}</div>
-      <details class="more"><summary>为什么？</summary><p>${responseExplanation(style?.id,lensId()).replaceAll('Mia',escapeHTML(name)).replaceAll('朵朵',escapeHTML(name))}</p><p class="fine">${lens().title}。这些方面是帮你反思的提示，不是测量结果。<a href="${SOURCES[lens().source].url}" target="_blank" rel="noopener">相关研究</a></p></details>`;
+    const n = escapeHTML(name);
+    return `${stepHead(4, '看分析', '你的回应属于哪一类、对孩子有什么影响、下次可以怎么做。', ` · 第 ${round + 1} 轮`)}
+      <section class="result-block"><h3>你的回应类型</h3><div class="type-row">${pill(style)}${delta(before, after)}</div>${style ? `<p>${LEVEL_SHORT[style.id]}</p>` : '<p>你自己写的回应，没有归类。</p>'}</section>
+      <section class="result-block"><h3>${n}心里可能在想</h3><p class="feel-box">“${imaginedPerspective(style?.id, lensId())}”</p><p class="fine">这是想象出来的感受，不是预测。</p></section>
+      <section class="result-block"><h3>对${n}成长的影响</h3>${areaList(style?.id)}</section>
+      <section class="result-block tip-block"><h3>${style?.id === 'level5' ? '先保证安全' : '下次可以这样做'}</h3><p>${tipFor(style?.id, lensId(), moment())}</p></section>
+      <details class="more"><summary>想知道为什么？</summary><p>${responseExplanation(style?.id,lensId()).replaceAll('Mia',n).replaceAll('朵朵',n)}</p><p class="fine">依据：${lens().title}。<a href="${SOURCES[lens().source].url}" target="_blank" rel="noopener">看原始研究</a></p></details>
+      <div class="sheet-actions">${button(last ? '完成这个场景' : '下一轮 →','next','next-btn')}${button('换个回应试试','retry','retry')}</div>
+      <div class="sheet-links">${button('对比五种回应','compare','text-button')}${canExtend ? button('再多练 2 轮','extend','text-button') : ''}</div>`;
   }
   function moodLine() {
     const points = [startMood(), ...history.map((_, i) => moodAfter(i + 1))];
@@ -280,13 +294,13 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
         <p class="ex-you"><span>你</span>${escapeHTML(h.text)}</p>
         ${h.reply ? `<p class="ex-child"><span>${escapeHTML(name)}</span>${escapeHTML(h.reply)}</p>` : ''}
         <p class="ex-feel">“${escapeHTML(h.analysis?.perspective || imaginedPerspective(h.approach, h.lens))}”</p>
-        ${turn ? `<div class="chips">${areaChips(h.approach, turn)}</div>` : ''}
-        <p class="next-step"><b>${h.approach === 'level5' ? '安全第一' : '试试'}</b> ${repairSuggestion(h.approach, h.lens)}</p></article>`;
+        ${turn ? areaList(h.approach, turn) : ''}
+        <p class="next-step"><b>${h.approach === 'level5' ? '先保证安全' : '下次可以'}</b> ${tipFor(h.approach, h.lens, turn)}</p></article>`;
     }).join('');
-    return `<div class="result-top"><p class="kicker">${escapeHTML(variant().name)}</p><h2>场景完成</h2>${heartRow(mood(), 'big')}<p class="feel-note">最后，${escapeHTML(name)}${moodWord(mood())}</p>${moodLine()}</div>
+    return `<div class="result-top"><p class="kicker">${escapeHTML(variant().name)}</p><h2>练习完成 🎉</h2><p class="step-hint">下面是这次练习的回顾。</p>${heartRow(mood(), 'big')}<p class="feel-note">最后，${escapeHTML(name)}${moodWord(mood())}</p>${moodLine()}</div>
       ${worst && !['level1','level2'].includes(worst.approach) ? `<p class="next-step"><b>下次可以试试</b> ${repairSuggestion(worst.approach, worst.lens)}</p>` : ''}
       <div class="sheet-actions">${other ? `<button class="next-btn" data-scenario="${other.id}">下一个场景：${escapeHTML(getVariant(other, stage, name).name)}</button>` : button('全部场景','library','next-btn')}${button('重玩这个场景','replay','retry')}</div>
-      <h3>每一轮互动</h3>${cards}
+      <h3>每一轮回顾</h3>${cards}
       ${disclaimer()}`;
   }
   function sceneTiles() {
@@ -308,32 +322,34 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     if (custom.isCustom(G.phase)) panel.innerHTML = custom.html();
     if (G.phase === 'welcome') panel.innerHTML = `
       <h1 class="logo">宝宝模拟器</h1>
-      <p class="tagline">和虚拟宝宝一起，练习育儿中的真实时刻。</p>
-      <div class="name-row"><label for="characterName">孩子的名字</label><input id="characterName" maxlength="24" value="${escapeHTML(name)}" autocomplete="off"></div>
-      <button class="retry step-btn" data-action="design"><i>1</i>定制你的宝宝</button>
-      <button class="retry step-btn" data-action="library"><i>2</i>选择场景</button>
-      <button class="next-btn big step-btn" data-scenario="${RECOMMENDED.id}" data-stage="${RECOMMENDED.stage}"><i>3</i>开始</button>
-      ${customEntry}
-      <p class="fine">每个场景约 2 分钟。没有分数。所有内容只保存在你的浏览器里。${button('关于研究依据','research','text-button inline')}</p>`;
+      <p class="tagline">在这里，提前练习那些让人头疼的育儿时刻。</p>
+      <ol class="how-steps"><li><b>看</b>一个日常场景</li><li><b>选</b>你会怎么回应</li><li><b>看</b>孩子的感受和建议</li></ol>
+      <button class="mode-card primary" data-action="library"><b>练习日常场景</b><small>5 个常见场景，每个约 2 分钟</small><span aria-hidden="true">›</span></button>
+      <button class="mode-card" data-action="custom-start"><b>练习我自己的情况</b><small>写下你遇到的真实难题，AI 帮你分析</small><span aria-hidden="true">›</span></button>
+      <p class="fine">不打分，内容只保存在你的浏览器里。${button('研究依据','research','text-button inline')}</p>`;
     if (G.phase === 'library') panel.innerHTML = `
-      <h2>选择场景</h2>
-      <div class="age-toggle" role="tablist" aria-label="年龄">${AGES.map(id => { const s = stageInfo(id); return `<button role="tab" aria-selected="${id === stage}" data-age="${id}"><b>${escapeHTML(s.short)}</b><small>${escapeHTML(s.ages)}</small></button>`; }).join('')}</div>
-      ${customEntry}
+      <h2>选一个场景</h2><p class="step-hint">先选孩子的年龄，再点一个场景开始。</p>
+      <p class="field-label">孩子多大？</p>
+      <div class="age-toggle" role="tablist" aria-label="孩子的年龄">${AGES.map(id => { const s = stageInfo(id); return `<button role="tab" aria-selected="${id === stage}" data-age="${id}"><b>${escapeHTML(s.short)}</b><small>${escapeHTML(s.ages)}</small></button>`; }).join('')}</div>
+      <p class="field-label">场景</p>
       <div class="scene-grid">${sceneTiles()}</div>
-      <div class="name-row"><label for="characterName">孩子的名字</label><input id="characterName" maxlength="24" value="${escapeHTML(name)}" autocomplete="off">${button('修改外观','design','text-button')}</div>`;
+      <div class="name-row"><label for="characterName">孩子的名字</label><input id="characterName" maxlength="24" value="${escapeHTML(name)}" autocomplete="off">${button('换个样子','design','text-button')}</div>`;
     if (G.phase === 'intro') panel.innerHTML = `
-      ${button('你会怎么做？','skip','next-btn big ready')}
-      ${info() ? `<details class="more"><summary>发生了什么？</summary><p>${escapeHTML(named(info().summary))}</p><p><b>${escapeHTML(name)}可能需要：</b> ${escapeHTML(named(info().need))}</p></details>` : ''}`;
+      ${stepHead(1, '看看发生了什么', '读一下情况，想好了就点下面的按钮。')}
+      ${info() ? `<p class="scene-summary">${escapeHTML(named(info().summary))}</p><p class="need-line"><b>💡 提示</b> ${escapeHTML(named(info().need))}</p>` : ''}
+      ${button('想好了，选择回应 →','skip','next-btn big ready')}`;
     if (G.phase === 'choose') panel.innerHTML = `
+      ${stepHead(2, '你会怎么回应？', '选一个最接近你平时做法的。没有标准答案。', turnLimit > 1 ? ` · 第 ${round + 1} 轮` : '')}
       <p class="child-line"><span>${escapeHTML(name)}</span>${escapeHTML(speech())}</p>
-      ${tipIndex < TIPS.length ? `<p class="tip">${TIPS[tipIndex]} ${button('知道了','tip-next','text-button inline')}</p>` : ''}
       <div class="choices">${order.map((index,position) => `<button class="choice" data-choice="${index}"><b>${String.fromCharCode(65+position)}</b><span>${escapeHTML(choices()[index])}</span></button>`).join('')}</div>
-      <div class="tray-links">${info() ? `<details class="hint"><summary>提示</summary><p>${escapeHTML(named(info().need))}</p></details>` : ''}${button('说点别的','custom','text-button')}</div>`;
+      <div class="tray-links">${button('都不像？自己写一句','custom','text-button')}</div>`;
     if (G.phase === 'react') {
       const entry = active();
-      panel.innerHTML = `<p class="you-line"><span>你</span>${escapeHTML(entry.text)}</p>
+      panel.innerHTML = `${stepHead(3, `${escapeHTML(name)}的反应`, `看看${escapeHTML(name)}听到后会怎样。`, ` · 第 ${round + 1} 轮`)}
+        <p class="you-line"><span>你</span>${escapeHTML(entry.text)}</p>
         ${entry.reply ? `<p class="child-line reply"><span>${escapeHTML(name)}</span>${escapeHTML(entry.reply)}</p>` : ''}
-        <div class="react-row">${delta(moodAfter(round), mood())}${button('TA 感觉怎么样？','analyze','next-btn')}</div>`;
+        <p class="mood-row">${escapeHTML(name)}的心情 ${delta(moodAfter(round), mood())}</p>
+        ${button('看分析 →','analyze','next-btn')}`;
     }
     if (G.phase === 'analysis') panel.innerHTML = analysis();
     if (G.phase === 'summary') panel.innerHTML = summary();
@@ -348,7 +364,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   }
   function renderCustom() {
     customOpen = true;
-    panel.innerHTML = `<label for="customText">你会怎么说？</label><textarea id="customText" maxlength="500" placeholder="你要说的话或要做的事"></textarea><label for="customStyle">最接近哪种回应类型？（可选）</label><select id="customStyle"><option value="-1">先不选</option>${STYLES.map((s,i) => `<option value="${i}">${s.name}</option>`).join('')}</select><p class="fine">模拟器不会分析你写的内容，孩子的反应由你选的类型决定。</p><div class="sheet-actions">${button('就这么说','send','next-btn')}${button('返回','cancel','retry')}</div>`;
+    panel.innerHTML = `${stepHead(2, '自己写一句', '写下你会说的话或会做的事。')}<label for="customText">你会怎么说？</label><textarea id="customText" maxlength="500" placeholder="你要说的话或要做的事"></textarea><label for="customStyle">它最像哪一类？（可不选）</label><select id="customStyle"><option value="-1">先不选</option>${STYLES.map((s,i) => `<option value="${i}">${s.name}</option>`).join('')}</select><p class="fine">这里不会分析你写的字。孩子的反应，按你选的类型来。</p><div class="sheet-actions">${button('就这么说','send','next-btn')}${button('返回','cancel','retry')}</div>`;
     document.getElementById('customText').focus();
   }
   function nextRound() { round++; order = shuffle(); comparing = false; G.chosen = null; G.phase = 'choose'; run(['jump',11.6]); render(); }
@@ -428,7 +444,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   });
   ui.startBtn.onclick = () => (designFrom === 'welcome' ? welcome() : library());
   const restart = document.getElementById('restartBtn');
-  restart.textContent = '离开场景';
+  restart.textContent = '退出';
   restart.title = '返回全部场景';
   restart.onclick = library;
   ui.startBtn.textContent = '完成 →';

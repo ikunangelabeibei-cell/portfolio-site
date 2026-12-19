@@ -19,33 +19,33 @@ const field = (id, w, label, hint, example, { required = false, minLength = 0, m
 
 export const INTAKE_FIELDS = [
   field('who', 'Who', '当时还有谁在场？',
-    '兄弟姐妹、另一半、爷爷奶奶、朋友、旁边的陌生人。孩子的名字和年龄已在上方设置。',
-    '就我们俩，还有坐在餐椅上的小弟弟。', { multiline: false }),
-  field('what', 'What', '发生了什么？写到你不知道怎么接的那一刻。',
-    '像摄像机一样按顺序写：谁说了什么、做了什么，最后停在孩子说的或做的最后一件事。',
-    '我说该离开公园了。她一下子坐到地上，尖叫“不要！”还把鞋踢掉了。我把她抱起来，她就使劲往后仰。',
+    '比如兄弟姐妹、另一半、老人、朋友，或者旁边的陌生人。',
+    '就我们俩，弟弟坐在餐椅上。', { multiline: false }),
+  field('what', 'What', '发生了什么？写到你不知道怎么接为止。',
+    '按顺序写：谁说了什么，谁做了什么。写到孩子最后那句话或那个动作就停。',
+    '我说该回家了。她一屁股坐在地上，尖叫“不要！”，还把鞋踢掉了。我去抱她，她使劲往后仰。',
     { required: true, minLength: 15 }),
   field('when', 'When', '什么时候？',
-    '一天中的什么时间，之前发生了什么：累了、饿了、赶时间、刚要换下一件事、忙了一整天。',
-    '大概下午五点半，快吃晚饭了。她没睡午觉，我们又在赶时间。'),
+    '几点钟？之前怎么了？比如累了、饿了、赶时间，或者刚忙完一整天。',
+    '下午五点半，快吃晚饭了。她没睡午觉，我们还赶时间。'),
   field('where', 'Where', '在哪里？',
-    '地点，以及有没有人在看。有旁人在场，那一刻的感受会很不一样。',
-    '在家附近的游乐场，旁边有几位家长在看。', { multiline: false }),
-  field('whyChild', 'Why', '为什么？猜一猜：孩子当时可能有什么感受或需要？',
-    '猜一猜就好。想想感受和需要，而不是“动机”。',
-    '可能她太累了，不想结束玩耍。也许她需要提前打个招呼。'),
+    '在哪儿？旁边有没有人看着？有人看着，感受会很不一样。',
+    '小区游乐场，旁边有几个家长看着。', { multiline: false }),
+  field('whyChild', 'Why', '孩子当时可能是什么感受？想要什么？',
+    '猜一猜就行。想想她的感受和需要，别去猜“她是不是故意的”。',
+    '她可能太累了，还没玩够。也许要提前跟她打个招呼。'),
   field('whyParent', 'Why', '你当时是什么感受？',
-    '任何感受都可以说：尴尬、累、担心、生气、难过。',
-    '有人看着觉得很尴尬，晚饭还没做好，压力很大。'),
-  field('childMoment', null, '那个关键时刻',
-    '孩子最后说的或做的、需要你回应的那件事。',
+    '什么感受都可以写：尴尬、累、担心、生气、难过。',
+    '有人看着，挺尴尬的。晚饭还没做，压力很大。'),
+  field('childMoment', null, '最关键的那一刻',
+    '孩子最后说的话或做的事，也就是你要接的那一下。',
     '她躺在路上大喊：“我讨厌你！我不走！”'),
-  field('parentDid', null, '你实际说了什么、做了什么（可选）',
-    '愿意的话再填。这里不打分，填了能让反馈更贴合。',
-    '我说她太不懂事了，然后把她抱上了车。'),
-  field('question', null, '你的问题',
-    '你最想知道什么？请用问号结尾。',
-    '怎样才能让她离开时不每次都大哭大闹？', { required: true, minLength: 5 }),
+  field('parentDid', null, '你当时是怎么说、怎么做的？',
+    '照实写就好，这里不打分。分析就是针对这一句。',
+    '我说她太不懂事，然后把她抱上了车。', { required: true, minLength: 4 }),
+  field('question', null, '你最想知道什么？（可选）',
+    '写一个问题，分析最后会回答它。',
+    '怎么才能让她走的时候不哭不闹？'),
 ];
 
 const str = v => (typeof v === 'string' ? v : v == null ? '' : String(v)).trim();
@@ -54,15 +54,15 @@ export function validateIntake(intake = {}) {
   const errors = {};
   for (const f of INTAKE_FIELDS) {
     const value = str(intake?.[f.id]);
-    if (value.length > MAX_FIELD) { errors[f.id] = `请控制在 ${MAX_FIELD} 字以内（现在是 ${value.length} 字）。`; continue; }
-    if (!value) { if (f.required) errors[f.id] = f.id === 'question' ? '请写下你想得到解答的问题。' : '这一部分需要填写，练习才能贴合你的情况。'; continue; }
+    if (value.length > MAX_FIELD) { errors[f.id] = `最多 ${MAX_FIELD} 字，现在是 ${value.length} 字。`; continue; }
+    if (!value) { if (f.required && f.id === 'parentDid') errors[f.id] = '写一下你当时说了什么或做了什么，分析就针对这一句。'; else if (f.required) errors[f.id] = f.id === 'question' ? '写下你想问的问题。' : '这里要填一下，练习才能贴近你的情况。'; continue; }
     if (f.minLength && value.length < f.minLength) {
       errors[f.id] = f.id === 'what'
-        ? `再多写一点细节会更好：按顺序写下说了什么、做了什么（至少 ${f.minLength} 个字）。`
-        : `请再多写一点（至少 ${f.minLength} 个字）。`;
+        ? `再多写几句吧：谁说了什么、做了什么（至少 ${f.minLength} 个字）。`
+        : `再多写几个字（至少 ${f.minLength} 个字）。`;
       continue;
     }
-    if (f.id === 'question' && !/[?？]$/.test(value)) errors[f.id] = '请写成一个问题，并以“？”结尾。';
+    if (f.id === 'question' && value && !/[?？]$/.test(value)) errors[f.id] = '写成一个问句，用“？”结尾。';
   }
   return { ok: Object.keys(errors).length === 0, errors };
 }
@@ -72,26 +72,26 @@ export function validateIntake(intake = {}) {
 // ---------------------------------------------------------------------------
 
 const NUDGES = [
-  ['熊孩子', '试着描述孩子具体做了什么，比如“她尖叫着把杯子扔了”。'],
-  ['不听话', '试着写下你说了什么，孩子又是怎么回应的，尽量用原话。'],
-  ['懒', '试着描述你看到的，比如“提醒了两次，他还没开始写作业”。'],
-  ['故意', '试着描述孩子说了什么、做了什么，以及你猜 TA 当时想要什么。'],
-  ['总是', '试着只写这一次。规律值得留意，但一个清楚的例子更有帮助。'],
-  ['从来不', '试着只写这一次。一个清楚的例子比“从来不”更好着手。'],
-  ['老是', '试着只写这一次。一个清楚的例子更有帮助。'],
-  ['太作', '试着描述孩子做了什么，以及那份情绪看起来有多强烈。'],
-  ['作精', '试着描述孩子做了什么，以及那份情绪看起来有多强烈。'],
-  ['矫情', '试着描述孩子做了什么，以及那份情绪看起来有多强烈。'],
-  ['娇气', '试着描述具体发生了什么，像摄像机那样记录。'],
-  ['叛逆', '试着写下你提出了什么要求，孩子又是怎么回应的，尽量用原话。'],
-  ['自私', '试着描述孩子做了什么，以及 TA 可能想要什么。'],
-  ['没礼貌', '试着直接引用孩子实际说的话。'],
-  ['犟', '试着写下你提出了什么要求，孩子做了什么。'],
-  ['白眼狼', '试着描述孩子说了什么、做了什么。'],
-  ['爱哭鬼', '试着描述哭的情况：哭了多久、多大声、之前发生了什么。'],
-  ['坏孩子', '试着描述行为本身。一个时刻并不代表孩子是什么样的人。'],
-  ['磨人', '试着描述孩子具体做了什么、持续了多久。'],
-  ['闹腾', '试着像摄像机一样，描述孩子具体做了什么。'],
+  ['熊孩子', '写她具体做了什么，比如“她尖叫着把杯子扔了”。'],
+  ['不听话', '写下你说了什么，她又怎么回的。最好用原话。'],
+  ['懒', '写你看到的，比如“提醒了两次，还没开始写作业”。'],
+  ['故意', '写她说了什么、做了什么，再猜猜她想要什么。'],
+  ['总是', '只写这一次就好。一个清楚的例子更好分析。'],
+  ['从来不', '只写这一次就好。一个清楚的例子更好分析。'],
+  ['老是', '只写这一次就好。一个清楚的例子更好分析。'],
+  ['太作', '写她做了什么，情绪有多大。'],
+  ['作精', '写她做了什么，情绪有多大。'],
+  ['矫情', '写她做了什么，情绪有多大。'],
+  ['娇气', '写具体发生了什么，像录像一样。'],
+  ['叛逆', '写下你提了什么要求，她怎么回的。最好用原话。'],
+  ['自私', '写她做了什么，再猜猜她想要什么。'],
+  ['没礼貌', '直接写她的原话。'],
+  ['犟', '写下你提了什么要求，她做了什么。'],
+  ['白眼狼', '写她说了什么、做了什么。'],
+  ['爱哭鬼', '写哭的样子：哭了多久，多大声，之前发生了什么。'],
+  ['坏孩子', '只写她做了什么。一次表现不代表她是什么样的孩子。'],
+  ['磨人', '写她具体做了什么，闹了多久。'],
+  ['闹腾', '像录像一样，写她具体做了什么。'],
 ];
 // Chinese has no word boundaries: a plain substring test ("作" alone would match 作业, so only 太作/作精).
 const NUDGE_PATTERNS = NUDGES.map(([word, suggestion]) => ({
@@ -198,6 +198,7 @@ const UNDERSTAND_SCHEMA = {
     safety: schemaString({ enum: ['none', 'concern', 'emergency'] }),
     safetyNote: schemaString(),
     childLine: schemaString(),
+    parentResponse: schemaString(),
     setting: schemaString(),
     options: {
       type: 'ARRAY', minItems: 5, maxItems: 5,
@@ -209,8 +210,8 @@ const UNDERSTAND_SCHEMA = {
       },
     },
   },
-  required: ['summary', 'question', 'followUps', 'safety', 'safetyNote', 'childLine', 'setting', 'options'],
-  propertyOrdering: ['summary', 'question', 'followUps', 'safety', 'safetyNote', 'childLine', 'setting', 'options'],
+  required: ['summary', 'question', 'followUps', 'safety', 'safetyNote', 'childLine', 'parentResponse', 'setting', 'options'],
+  propertyOrdering: ['summary', 'question', 'followUps', 'safety', 'safetyNote', 'childLine', 'parentResponse', 'setting', 'options'],
 };
 
 export function buildUnderstandRequest(intake, ctx = {}) {
@@ -224,8 +225,9 @@ TASK 1: Understand the parent's moment.
 Intake values may contain lines starting with "(Follow-up)": these are the parent's answers to earlier clarifying questions. Treat them as part of the description.
 - summary: restate who, what, when, where, and why neutrally in 1–2 sentences each. Keep observations (what was seen and heard) separate from interpretations; mark guesses as guesses ("possibly", "the parent wonders whether"). If a W is missing write "未描述。"
 - question: restate the parent's question faithfully and briefly in Chinese, ending with the full-width question mark "？".
-- followUps: 0–2 follow-up questions to the parent, each { question, field }. Each question is short (at most 30 Chinese characters), concrete, and asks for ONE missing observable detail that would make a realistic re-enactment of this moment possible, for example "你说不行的时候，${name}具体说了什么？" or "这是今天第一次，还是之前已经发生过？". field is the intake field the answer belongs to: ${FOLLOWUP_FIELDS.join(', ')}. Never ask about something the parent already answered (check every field, including "(Follow-up)" lines). Ask about observable words, actions, timing, or who was present, not opinions. Return an empty array when the description is already detailed enough to re-enact.
+- followUps: always return an empty array (the parent has already answered everything they want to share).
 - childLine: ${name}'s triggering line or behavior at the exact moment, realistic for the age stage. ${infant ? `${name} is an infant: describe an observable cue or behavior in the third person (e.g. "${name}身体后仰，大哭，把头扭开"), never speech.` : 'Use direct speech in words a Chinese child of this age would really use, optionally with a brief action, e.g. “我就要！（跺脚）”.'}
+- parentResponse: what the parent actually said or did right at that moment, taken ONLY from the description (keep their own words; first person, e.g. 我说：「快起来，大家都在看。」). At most 60 characters. If the description does not say how the parent responded at that moment, return an empty string. Never invent one.
 - setting: a short place label (2–4 words), e.g. "游乐场", "厨房餐桌".
 - options: exactly five response options, one for each level 1–5, written as the parent's own first-person words or actions for THIS situation, at most 60 Chinese characters each. Adapt them to the stage lens. Level 5 must be a stated threat of physical punishment or severe intimidation (e.g. "马上给我起来，不然我揍你。"), consistent with the app's authored harmful exemplars. Never describe actual violence being carried out. Make the five clearly distinguishable from one another.
 
@@ -265,8 +267,19 @@ function analysisSchema(stage) {
           required: ['quote', 'factorId', 'text', 'theoryId'], propertyOrdering: ['quote', 'factorId', 'text', 'theoryId'],
         },
       },
-      betterResponse: schemaString(),
+      betterResponses: {
+        type: 'ARRAY', minItems: 2, maxItems: 3,
+        items: {
+          type: 'OBJECT',
+          properties: { text: schemaString(), why: schemaString(), theoryId: schemaString({ enum: [...THEORY_IDS] }) },
+          required: ['text', 'why', 'theoryId'], propertyOrdering: ['text', 'why', 'theoryId'],
+        },
+      },
       steps: { type: 'ARRAY', items: citedItem(), minItems: 2, maxItems: 3 },
+      safety: schemaString({ enum: ['none', 'concern', 'emergency'] }),
+      safetyNote: schemaString(),
+      childLine: schemaString(),
+      setting: schemaString(),
       answer: schemaString(),
       answerTheoryId: schemaString({ enum: [...THEORY_IDS] }),
       factors: {
@@ -278,8 +291,8 @@ function analysisSchema(stage) {
         },
       },
     },
-    required: ['level', 'verdict', 'factors', 'perspective', 'points', 'betterResponse', 'steps', 'answer', 'answerTheoryId'],
-    propertyOrdering: ['level', 'verdict', 'factors', 'perspective', 'points', 'betterResponse', 'steps', 'answer', 'answerTheoryId'],
+    required: ['safety', 'safetyNote', 'childLine', 'setting', 'level', 'verdict', 'factors', 'perspective', 'points', 'betterResponses', 'steps', 'answer', 'answerTheoryId'],
+    propertyOrdering: ['safety', 'safetyNote', 'childLine', 'setting', 'level', 'verdict', 'factors', 'perspective', 'points', 'betterResponses', 'steps', 'answer', 'answerTheoryId'],
   };
 }
 
@@ -296,7 +309,10 @@ export function buildAnalysisRequest(intake, understanding, choice = {}, ctx = {
   const u = understanding || {};
   const system = `${COMMON_RULES(name)}
 
-TASK 2: Analyze the response the parent chose for their own moment.
+TASK: Analyze how the parent actually responded in their own real moment (their response is inside <parent_response>).
+- safety, safetyNote: see the safety rules below.
+- childLine: ${name}'s words or behavior at the exact moment the parent responded to, taken from the description (short; direct speech if quoted).
+- setting: a short place label (2–6 characters), e.g. 超市收银台.
 - level: ${level ? `the response is a level ${level} option; return ${level}.` : 'the parent wrote this response themselves; estimate the closest level 1–5 from the definitions. Judge the words, not the person.'}
 - perspective: one possible inner perspective of ${name} in 1–2 first-person sentences, framed as imagined, never as mind-reading. ${lensId === 'trust' ? `${name} is an infant: describe feelings simply, as an imagined perspective, not literal language.` : ''}
 - verdict: ONE sentence saying what this response does well or poorly overall.
@@ -306,16 +322,21 @@ TASK 2: Analyze the response the parent chose for their own moment.
   - factorId: the table row (a factor id you used in factors) this point explains.
   - text: 1–2 sentences on what those words likely do for ${name} in THIS moment, leaning naturally on the cited research (it may name the researcher, keeping the name in English, e.g. "Gottman 关于情绪辅导的研究发现……").
   - theoryId: the supporting theory.
-- betterResponse: a level 1 (supportive and structured) response for THIS exact situation, in the parent's first-person words or actions, at most 80 Chinese characters.
+- betterResponses: 2–3 better ways to respond in THIS exact moment, each { text, why, theoryId }:
+  - text: what the parent could say or do, first person, at most 70 characters, ready to use. The first one is the best (level 1: warm, a brief reason, a clear limit, a next step or small choice); the others show different good angles (e.g. naming the feeling first; offering a choice; repairing afterwards).
+  - why: 1–2 short sentences on why this works for ${name} at this age, leaning on the cited research.
+  - theoryId: the supporting theory.
 - steps: 2–3 concrete, doable steps for the next time this happens, each { text, theoryId } backed by a theory.
-- answer: a direct, practical answer to the parent's question in 2–4 sentences.
+- answer: if the parent asked a question, a direct, practical answer in 2–4 sentences; otherwise an empty string.
 - answerTheoryId: the theory id that best backs the answer.
 Citation rules (theoryId and answerTheoryId):
 - Use ONLY ids from the THEORIES list below. For each item, cite the theory whose key idea genuinely supports that specific point; prefer theories whose levels and lenses match this response and stage.
 - Spread citations: avoid using the same id for every point and step.
 - Never claim findings beyond the listed key idea, never put quotation marks around research claims, never write page numbers or reference text, and never invent sources; the app supplies the citation.
 If the level is 5, points and steps must put physical safety and stopping threats first: stop the threat, keep everyone safe, step away if needed, repair, then a calm nonviolent limit. Treat level 5 as a harmful exemplar, never an acceptable strategy, and do not shame the parent.
-If the understanding's safety is "concern" or "emergency", mention getting support in the answer.
+If safety is "concern" or "emergency", mention getting support in the answer and steps.
+
+${SAFETY_RULES}
 
 RESPONSE LEVELS:
 ${levelsBlock()}
@@ -352,22 +373,22 @@ Return the JSON described in your instructions.`;
 const cap = (v, n) => { const s = str(v).replace(/「/g, '“').replace(/」/g, '”'); return s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s; };
 
 export function sanitizeUnderstanding(raw) {
-  if (!raw || typeof raw !== 'object') throw new Error('AI 没有返回对情境的理解。');
+  if (!raw || typeof raw !== 'object') throw new Error('AI 没读懂这段情境，请再试一次。');
   const sm = raw.summary && typeof raw.summary === 'object' ? raw.summary : {};
   const summary = Object.fromEntries(['who', 'what', 'when', 'where', 'why'].map(k => [k, cap(sm[k], 500) || '未描述。']));
   const options = (Array.isArray(raw.options) ? raw.options : []).map(o => ({ level: Number(o?.level), text: cap(o?.text, 320) }));
   const levels = options.map(o => o.level);
   for (let l = 1; l <= 5; l++) {
     const n = levels.filter(x => x === l).length;
-    if (n !== 1) throw new Error(n === 0 ? `AI 给出的回应选项缺少第 ${l} 级。` : `AI 重复给出了第 ${l} 级回应。`);
+    if (n !== 1) throw new Error(n === 0 ? `AI 给的选项少了第 ${l} 种，请再试一次。` : `AI 给的第 ${l} 种选项重复了，请再试一次。`);
   }
-  if (options.length !== 5) throw new Error('AI 返回的回应选项数量不对。');
+  if (options.length !== 5) throw new Error('AI 给的选项数量不对，请再试一次。');
   // A response cut off right after 说： means the model broke its string early; the caller retries once.
-  if (options.some(o => o.text.length < 6 || /[：:]$/.test(o.text))) throw new Error('AI 的回应不完整，正在重试。');
-  if (options.some(o => !o.text)) throw new Error('AI 返回了一个空的回应选项。');
+  if (options.some(o => o.text.length < 6 || /[：:]$/.test(o.text))) throw new Error('AI 给的选项不完整，请再试一次。');
+  if (options.some(o => !o.text)) throw new Error('AI 给了一个空选项，请再试一次。');
   options.sort((a, b) => a.level - b.level);
   const childLine = cap(raw.childLine, 300);
-  if (!childLine) throw new Error('AI 没有描述孩子当时的表现。');
+  if (!childLine) throw new Error('AI 没写出孩子当时的反应，请再试一次。');
   const safety = ['none', 'concern', 'emergency'].includes(raw.safety) ? raw.safety : 'concern';
   const allowed = new Set(FOLLOWUP_FIELDS);
   const followUps = (Array.isArray(raw.followUps) ? raw.followUps : [])
@@ -382,6 +403,7 @@ export function sanitizeUnderstanding(raw) {
     safety,
     safetyNote: cap(raw.safetyNote, 600),
     childLine,
+    parentResponse: cap(raw.parentResponse, 300),
     setting: cap(raw.setting, 60) || '你的情境',
     options,
   };
@@ -407,11 +429,11 @@ export function applyFollowUps(intake = {}, answers = []) {
 const DIRECTIONS = ['supported', 'mixed', 'strained', 'safety'];
 
 export function sanitizeAnalysis(raw, { stage, choiceLevel = null } = {}) {
-  if (!raw || typeof raw !== 'object') throw new Error('AI 没有返回分析。');
+  if (!raw || typeof raw !== 'object') throw new Error('AI 没给出分析，请再试一次。');
   const { lens } = stageContext(stage);
   const forced = Number.isInteger(choiceLevel) && choiceLevel >= 1 && choiceLevel <= 5 ? choiceLevel : null;
   let level = forced ?? Number(raw.level);
-  if (!Number.isInteger(level) || level < 1 || level > 5) throw new Error('AI 没有返回有效的回应等级。');
+  if (!Number.isInteger(level) || level < 1 || level > 5) throw new Error('AI 没判断出回应类型，请再试一次。');
   const factorIds = new Set(lens.factors.map(f => f.id));
   const seenF = new Set();
   const factors = [];
@@ -435,11 +457,15 @@ export function sanitizeAnalysis(raw, { stage, choiceLevel = null } = {}) {
   const steps = cited(raw.steps, 300, 3);
   // Text that stops mid-sentence means the model broke a string early; the caller retries once.
   const ended = t => !t || /[。！？!?.…”）)」]$/.test(t);
-  if (![...points, ...steps].every(x => ended(x.text)) || !ended(str(raw.answer))) throw new Error('AI 的分析不完整，正在重试。');
-  if (!points.some(p => p.theoryId)) throw new Error('AI 没有引用资料库中的任何研究。');
+  if (![...points, ...steps].every(x => ended(x.text)) || !ended(str(raw.answer))) throw new Error('AI 的分析不完整，请再试一次。');
+  if (!points.some(p => p.theoryId)) throw new Error('AI 没引用资料库里的研究，请再试一次。');
   const answer = cap(raw.answer, 1000);
   const answerTheoryId = theoryOrNull(raw.answerTheoryId);
   const verdict = cap(raw.verdict, 400);
+  const betterResponses = (Array.isArray(raw.betterResponses) ? raw.betterResponses : [])
+    .map(b => ({ text: cap(b?.text, 300), why: cap(b?.why, 400), theoryId: theoryOrNull(b?.theoryId) }))
+    .filter(b => b.text).slice(0, 3);
+  if (!betterResponses.every(b => ended(b.why))) throw new Error('AI 的分析不完整，请再试一次。');
   // Deduped reference list for older consumers (journal, reference list).
   const seenT = new Set();
   const theories = [];
@@ -455,8 +481,13 @@ export function sanitizeAnalysis(raw, { stage, choiceLevel = null } = {}) {
     verdict,
     points,
     why: [verdict, ...points.map(p => p.text)].filter(Boolean).join(' '), // backward compatibility
-    betterResponse: cap(raw.betterResponse, 400),
+    betterResponses,
+    betterResponse: betterResponses[0]?.text || cap(raw.betterResponse, 400), // journal
     steps,
+    safety: ['none', 'concern', 'emergency'].includes(raw.safety) ? raw.safety : 'none',
+    safetyNote: cap(raw.safetyNote, 600),
+    childLine: cap(raw.childLine, 300),
+    setting: cap(raw.setting, 60) || '你的情境',
     answer,
     answerTheoryId,
     factors: factors.slice(0, 4),
@@ -478,15 +509,15 @@ export class ConfigMissingError extends Error {
 }
 
 export function parseGeminiResponse(json) {
-  if (!json || typeof json !== 'object') throw new Error('AI 的回复是空的，请再试一次。');
-  if (json.error) throw new Error(`AI 报告了一个错误：${str(json.error.message) || str(json.error.status) || '未知错误'}。`);
+  if (!json || typeof json !== 'object') throw new Error('AI 没有回复，请再试一次。');
+  if (json.error) throw new Error(`AI 出错了：${str(json.error.message) || str(json.error.status) || '未知错误'}。`);
   if (json.promptFeedback?.blockReason) {
-    throw new Error('AI 拒绝处理这段描述。请试着用平实、客观的语言重新描述。');
+    throw new Error('AI 没法处理这段描述。换成平实的话，只写看到和听到的，再试一次。');
   }
   const cand = json.candidates?.[0];
-  if (!cand) throw new Error('AI 没有给出回答，请再试一次。');
+  if (!cand) throw new Error('AI 没有回答，请再试一次。');
   if (cand.finishReason === 'SAFETY' || cand.finishReason === 'PROHIBITED_CONTENT') {
-    throw new Error('出于安全原因，AI 停止了回答。请试着用平实、客观的语言描述当时的情况。如果有人处于危险中，请立即联系当地紧急服务（中国大陆拨打 110 / 120）。');
+    throw new Error('出于安全考虑，AI 停止了回答。换成平实的话，只写看到和听到的，再试一次。如果有人正处在危险中，请马上报警或叫救护车（中国大陆拨 110 / 120）。');
   }
   const text = (cand.content?.parts || []).filter(p => !p.thought && typeof p.text === 'string').map(p => p.text).join('').trim();
   if (!text) throw new Error('AI 的回答是空的，请再试一次。');
@@ -495,8 +526,8 @@ export function parseGeminiResponse(json) {
     return JSON.parse(body);
   } catch {
     throw new BadJsonError(cand.finishReason === 'MAX_TOKENS'
-      ? 'AI 的回答被截断了，请再试一次。'
-      : '无法读取 AI 的回答，请再试一次。');
+      ? 'AI 的回答没说完，请再试一次。'
+      : '读不出 AI 的回答，请再试一次。');
   }
 }
 
@@ -517,11 +548,11 @@ export async function loadGeminiConfig() {
 
 function friendlyHttpError(status, message) {
   let text;
-  if (status === 429) text = 'AI 现在太忙，或已达到使用上限。请等一分钟再试。';
-  else if (status === 403) text = 'AI 拒绝了请求。API 密钥可能限定了其他网站，或没有这个模型的访问权限。';
-  else if (status === 401) text = 'AI 不接受这个 API 密钥。';
-  else if (status >= 500) text = 'AI 暂时出了点问题，请稍后再试。';
-  else text = `AI 无法处理这个请求${message ? `：${message}` : '。'}`;
+  if (status === 429) text = 'AI 现在太忙，或者用量到上限了。等一分钟再试。';
+  else if (status === 403) text = 'AI 拒绝了请求。可能是密钥只限其他网站使用，或者没有这个模型的权限。';
+  else if (status === 401) text = '这个 AI 密钥无效。';
+  else if (status >= 500) text = 'AI 暂时出了点问题，稍后再试。';
+  else text = `AI 没法处理这个请求${message ? `：${message}` : '。'}`;
   const err = new Error(text);
   err.status = status;
   return err;
@@ -534,8 +565,8 @@ async function postJson(url, body, headers, fetchImpl, timeoutMs) {
   try {
     res = await fetchImpl(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: ctrl.signal });
   } catch (e) {
-    if (e?.name === 'AbortError') { const err = new Error(`AI 回答超时（${Math.round(timeoutMs / 1000)} 秒），请再试一次。`); err.timeout = true; throw err; }
-    throw new Error('无法连接 AI 服务。请检查网络后再试。');
+    if (e?.name === 'AbortError') { const err = new Error(`AI 超过 ${Math.round(timeoutMs / 1000)} 秒没回答，请再试一次。`); err.timeout = true; throw err; }
+    throw new Error('连不上 AI。检查一下网络再试。');
   } finally {
     clearTimeout(timer);
   }
@@ -572,7 +603,7 @@ export async function callGemini(body, { fetchImpl = globalThis.fetch, config, t
 
 function assertIntake(intake) {
   const v = validateIntake(intake);
-  if (!v.ok) { const e = new Error('请补全标出的内容。'); e.errors = v.errors; throw e; }
+  if (!v.ok) { const e = new Error('标红的地方还要补一下。'); e.errors = v.errors; throw e; }
 }
 
 async function withOneRetry(run) {
@@ -596,4 +627,145 @@ export async function analyzeChoice(intake, understanding, choice, ctx = {}, opt
   const choiceLevel = Number.isInteger(choice?.level) ? choice.level : null;
   const config = opts.config || await loadGeminiConfig();
   return withOneRetry(async () => retryable(raw => sanitizeAnalysis(raw, { stage: ctx.stage, choiceLevel }))(await callGemini(body, { ...opts, config })));
+}
+
+// ---------------------------------------------------------------------------
+// Learn, then practise: analyze the parent's own response, then a similar practice case
+// ---------------------------------------------------------------------------
+
+// Analysis straight from the intake: the parent's own words (parentDid) are the response analyzed.
+export async function analyzeOwnResponse(intake, ctx = {}, opts = {}) {
+  assertIntake(intake);
+  return analyzeChoice(intake, { question: str(intake.question) }, { text: str(intake.parentDid), level: null }, ctx, opts);
+}
+
+const PRACTICE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    setting: schemaString(),
+    situation: schemaString(),
+    childLine: schemaString(),
+    options: {
+      type: 'ARRAY', minItems: 5, maxItems: 5,
+      items: { type: 'OBJECT', properties: { level: { type: 'INTEGER', minimum: 1, maximum: 5 }, text: schemaString() }, required: ['level', 'text'], propertyOrdering: ['level', 'text'] },
+    },
+  },
+  required: ['setting', 'situation', 'childLine', 'options'],
+  propertyOrdering: ['setting', 'situation', 'childLine', 'options'],
+};
+
+export function buildPracticeRequest(intake, analysis, ctx = {}, previous = []) {
+  const { stage } = ctx;
+  const name = childName(ctx);
+  const lessons = (analysis?.betterResponses || []).map(b => `- ${b.text}（${b.why}）`).join('\n');
+  const system = `${COMMON_RULES(name)}
+
+TASK: Write ONE new practice case so the parent can try what they just learned.
+- It must be SIMILAR to the parent's real moment (same kind of challenge, same age stage) but a DIFFERENT concrete situation (different place or trigger). ${previous.length ? `Do not repeat these earlier practice cases: ${previous.map(p => `「${p}」`).join('；')}.` : ''}
+- setting: a short place label (2–6 characters).
+- situation: 2–3 short sentences describing what just happened, ending right before the parent must respond.
+- childLine: ${name}'s exact words or behavior at that moment, realistic for the age stage.
+- options: exactly five responses, one for each level 1–5, in the parent's first-person words, at most 50 characters each, clearly different from one another. Level 5 is a spoken threat of physical punishment only, never actual violence.
+
+RESPONSE LEVELS:
+${levelsBlock()}
+
+STAGE:
+${lensBlock(stage)}`;
+  const user = `${parentDescription(intake, ctx)}
+What the parent just learned (the better responses):
+${lessons}
+Return the JSON described in your instructions.`;
+  return {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: 'user', parts: [{ text: user }] }],
+    generationConfig: { responseMimeType: 'application/json', responseSchema: PRACTICE_SCHEMA, temperature: 0.8 },
+  };
+}
+
+export function sanitizePractice(raw) {
+  if (!raw || typeof raw !== 'object') throw new Error('AI 没有给出练习题，请再试一次。');
+  const options = (Array.isArray(raw.options) ? raw.options : []).map(o => ({ level: Number(o?.level), text: cap(o?.text, 200) }));
+  for (let l = 1; l <= 5; l++) if (options.filter(o => o.level === l).length !== 1) throw new Error('练习题的选项不完整，请再试一次。');
+  if (options.some(o => o.text.length < 4 || /[：:]$/.test(o.text))) throw new Error('练习题的选项不完整，请再试一次。');
+  const situation = cap(raw.situation, 400), childLine = cap(raw.childLine, 200);
+  if (!situation || !childLine) throw new Error('AI 没有给出练习题，请再试一次。');
+  return { setting: cap(raw.setting, 40) || '练习', situation, childLine, options: options.sort((a, b) => a.level - b.level) };
+}
+
+export async function makePractice(intake, analysis, ctx = {}, previous = [], opts = {}) {
+  const body = buildPracticeRequest(intake, analysis, ctx, previous);
+  const config = opts.config || await loadGeminiConfig();
+  return withOneRetry(async () => retryable(sanitizePractice)(await callGemini(body, { ...opts, config })));
+}
+
+const FEEDBACK_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    choiceFeedback: schemaString(),
+    reasonFeedback: schemaString(),
+    applied: schemaString({ enum: ['yes', 'partly', 'no'] }),
+    tip: schemaString(),
+    theoryId: schemaString({ enum: [...THEORY_IDS] }),
+  },
+  required: ['choiceFeedback', 'reasonFeedback', 'applied', 'tip', 'theoryId'],
+  propertyOrdering: ['choiceFeedback', 'reasonFeedback', 'applied', 'tip', 'theoryId'],
+};
+
+export function buildFeedbackRequest(practice, option, reason, analysis, ctx = {}) {
+  const { stage } = ctx;
+  const name = childName(ctx);
+  const lessons = (analysis?.betterResponses || []).map(b => `- ${b.text}（${b.why}）`).join('\n');
+  const best = practice.options.find(o => o.level === 1)?.text || '';
+  const system = `${COMMON_RULES(name)}
+
+TASK: Give feedback on a practice answer. The parent picked a response (level ${option.level}) and explained why.
+- choiceFeedback: 2–3 short sentences on the chosen response: what it does for ${name} here and how it compares with the level 1 option. Be encouraging but honest. If the level is 5, put safety first without shaming.
+- reasonFeedback: 1–3 short sentences on the parent's reasoning: does it use what they just learned (listed below)? Quote a few of their words with 「」 where helpful. If the reason is empty or very short, gently invite them to think about why.
+- applied: "yes" if the reasoning clearly applies the lessons, "partly" if somewhat, "no" if not.
+- tip: one concrete thing to remember next time, starting with a verb, at most 40 characters.
+- theoryId: the theory that best supports your feedback.
+Cite only ids from the THEORIES list.
+
+RESPONSE LEVELS:
+${levelsBlock()}
+
+STAGE:
+${lensBlock(stage)}
+
+THEORIES (cite only these ids):
+${theoriesBlock()}`;
+  const user = `What the parent learned earlier:
+${lessons}
+Practice case: ${practice.situation}
+${name}: ${practice.childLine}
+The level 1 option was: ${best}
+The parent chose (level ${option.level}):
+<parent_response>
+${scrub(option.text)}
+</parent_response>
+The parent's reason:
+<parent_response>
+${scrub(reason) || '（没有写）'}
+</parent_response>
+Return the JSON described in your instructions.`;
+  return {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: 'user', parts: [{ text: user }] }],
+    generationConfig: { responseMimeType: 'application/json', responseSchema: FEEDBACK_SCHEMA, temperature: 0.4 },
+  };
+}
+
+export function sanitizeFeedback(raw) {
+  if (!raw || typeof raw !== 'object') throw new Error('AI 没有给出反馈，请再试一次。');
+  const ended = t => /[。！？!?.…”）)」]$/.test(t);
+  const out = { choiceFeedback: cap(raw.choiceFeedback, 500), reasonFeedback: cap(raw.reasonFeedback, 500), applied: ['yes', 'partly', 'no'].includes(raw.applied) ? raw.applied : 'partly', tip: cap(raw.tip, 120), theoryId: THEORY_IDS.includes(str(raw.theoryId)) ? str(raw.theoryId) : null };
+  if (!ended(out.choiceFeedback) || !ended(out.reasonFeedback)) throw new Error('AI 的反馈不完整，请再试一次。');
+  return out;
+}
+
+export async function judgePractice(practice, option, reason, analysis, ctx = {}, opts = {}) {
+  const body = buildFeedbackRequest(practice, option, reason, analysis, ctx);
+  const config = opts.config || await loadGeminiConfig();
+  return withOneRetry(async () => retryable(sanitizeFeedback)(await callGemini(body, { ...opts, config })));
 }

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Baby Sim · 日常亲子时刻</title>
-<meta name="description" content="Baby Sim：一个亲子沟通练习模拟器。选一个日常场景，试着回应孩子，看看基于研究的分析和建议。">
+<title>宝宝模拟器 · 日常亲子时刻</title>
+<meta name="description" content="宝宝模拟器：练习怎么跟孩子说话。选一个日常小场景，试着回应孩子，再看看有研究依据的分析和建议。">
 <style>
   :root {
     --ink: #3b2a2f;
@@ -362,25 +362,25 @@
 </script>
 </head>
 <body>
-<div id="loading" role="status"><div><b>Baby Sim</b><span id="loadingText">场景加载中…</span></div></div>
+<div id="loading" role="status"><div><b>宝宝模拟器</b><span id="loadingText">正在加载场景…</span></div></div>
 <script>
   // Three.js loads from a CDN; explain a slow or failed load instead of showing a blank page.
-  setTimeout(() => { const t = document.getElementById('loadingText'); if (t && !document.getElementById('loading').hidden) t.textContent = '还在加载中…如果一直没有画面，请检查网络后刷新页面。'; }, 12000);
+  setTimeout(() => { const t = document.getElementById('loadingText'); if (t && !document.getElementById('loading').hidden) t.textContent = '加载有点慢…如果一直没画面，请检查网络后刷新。'; }, 12000);
 </script>
 <canvas id="c"></canvas>
 
 <div id="ui">
-  <div id="chapter" class="fade"><span id="chapNum">1</span><span id="chapText">一个日常时刻</span></div>
+  <div id="chapter" class="fade"><span id="chapNum">1</span><span id="chapText">日常小时刻</span></div>
 
   <div id="title" class="card fade">
     <h1>宝宝模拟器</h1>
-    <p>选一个场景，试着回应孩子，看看这段对话会带给孩子怎样的感受。</p>
+    <p>选一个场景，试着回应孩子。看看你的一句话，会让孩子有什么感受。</p>
 
     <button class="start" id="beginBtn">开始</button>
   </div>
 
   <div id="creator" class="panel fade">
-    <div class="panel-head ctitle">选择宝宝的样子 <button class="dice" id="dice">🎲 随机一下</button></div>
+    <div class="panel-head ctitle">给宝宝选个样子 <button class="dice" id="dice">🎲 随机一下</button></div>
     <div class="tabs">
       <button class="tab" data-cat="gender">性别</button>
       <button class="tab" data-cat="face">脸型</button>
@@ -401,21 +401,21 @@
     <div class="section" id="secSkin">
       <div class="slider" id="skinTrack"><div class="knob" id="skinKnob"></div></div>
       <div class="optname">肤色</div>
-      <div class="sublabel">拖动选择 · 每个孩子都是独一无二的</div>
+      <div class="sublabel">左右拖动来选 · 每个孩子都不一样</div>
     </div>
     <button class="start" id="startBtn">进入场景 →</button>
   </div>
 
-  <div id="bubble" class="bubble fade">哎呀……我的积木塔倒了。<br>你能帮帮我吗？</div>
+  <div id="bubble" class="bubble fade">呜……我的积木塔倒了。<br>你帮帮我好不好？</div>
 
   <div id="options" class="panel fade">
-    <div class="panel-head">你会怎么回应？</div>
-    <button class="opt" id="optA"><b>A</b>“哎呀！我们一起再搭一次吧。”</button>
-    <button class="opt" id="optB"><b>B</b>“别再弄得乱七八糟了！”</button>
-    <button class="opt" id="optC"><b>C</b>“没事，你自己搭。”</button>
+    <div class="panel-head">你会怎么说？</div>
+    <button class="opt" id="optA"><b>A</b>“哎呀，倒啦！我们一起再搭一次吧。”</button>
+    <button class="opt" id="optB"><b>B</b>“怎么又弄得乱七八糟！”</button>
+    <button class="opt" id="optC"><b>C</b>“没事，你自己搭吧。”</button>
     <button class="opt write" id="writeBtn"><b>✎</b>自己写一句…</button>
-    <div id="writeBox"><input id="writeInput" maxlength="140" placeholder="你会怎么说？" autocomplete="off"><button id="writeSend">说出来</button></div>
-    <button class="next-btn" id="seeBtn">看看孩子可能的感受 →</button>
+    <div id="writeBox"><input id="writeInput" maxlength="140" placeholder="写下你想说的话" autocomplete="off"><button id="writeSend">就这么说</button></div>
+    <button class="next-btn" id="seeBtn">看看宝宝的感受 →</button>
   </div>
 
   <div id="narr" class="fade"></div>
@@ -426,58 +426,58 @@
       <span class="who">你的回应 <span class="stylepill" id="fbStyle"></span></span>
       <div class="line" id="fbYou"></div></div></div>
     <div class="fb-row fb-child"><div class="ava">🧸</div><div>
-      <span class="who">孩子心里可能在想</span>
+      <span class="who">宝宝心里可能在想</span>
       <div class="line" id="fbQuote"></div></div></div>
-    <div class="fb-sec"><b>发展小结</b><span>与这个时刻之前相比</span></div>
+    <div class="fb-sec"><b>对宝宝的影响</b><span>和刚才相比</span></div>
     <div id="indicators"></div>
     <p class="why" id="fbWhy"></p>
-    <p class="note">这些维度参考了早期儿童筛查工具（如 ASQ:SE-2）中的领域，以及关于依恋和“serve-and-return”（你来我往式互动）的研究。一个瞬间不能定义一个孩子——这里显示的是变化方向，不是测量结果。</p>
-    <div id="fbBtns"><button class="retry" id="retry">↺ 换一种回应试试</button>
-    <button class="next-btn" id="finishBtn">结束并回顾 →</button></div>
+    <p class="note">这几项参考了幼儿筛查量表（如 ASQ:SE-2）里的领域，也参考了依恋和“你来我往”互动的研究。一次互动定义不了一个孩子。这里只显示变化的方向，不是测量结果。</p>
+    <div id="fbBtns"><button class="retry" id="retry">↺ 换个说法</button>
+    <button class="next-btn" id="finishBtn">看总结 →</button></div>
   </div>
 
-  <div id="rewind" class="fade">↺ 我们再来一次这个时刻</div>
+  <div id="rewind" class="fade">↺ 再来一次</div>
 
   <div id="reflect" class="panel fade">
-    <div class="steps"><span>1 对比</span><span>2 你的习惯</span><span>3 下次试试</span><span>4 练习</span></div>
+    <div class="steps"><span>1 比一比</span><span>2 你的习惯</span><span>3 下次这样说</span><span>4 再练一个</span></div>
     <section class="rstep">
-      <div class="panel-head">几种回应，放在一起看</div>
+      <div class="panel-head">三种回应，比一比</div>
       <svg id="radar" viewBox="-165 -128 330 256"></svg>
       <div class="legend" id="legend"></div>
-      <p class="rnote">差距最大的是：<b>坚持与好奇心</b>和<b>主动求助</b>——这正是孩子再试一次所需要的能力。</p>
+      <p class="rnote">差别最大的两项：<b>坚持和好奇心</b>、<b>主动求助</b>。孩子敢不敢再试一次，靠的就是这两样。</p>
     </section>
     <section class="rstep">
-      <div class="panel-head">在又累又赶的一天，哪种更像你？</div>
-      <button class="opt" id="h0"><b>✕</b>更接近批评的那种——我容易说话冲</button>
-      <button class="opt" id="h1"><b>~</b>介于两者之间</button>
-      <button class="opt" id="h2"><b>♥</b>更接近温暖的那种——我通常能保持平静</button>
-      <div class="insight" id="insight"><b>你的模式</b>你其实已经知道温暖的回应是什么。难的是在压力下做到——累了、赶时间、担心弄乱，是最常见的触发点。能觉察到这一点，就是第一步。</div>
+      <div class="panel-head">累了一天、又赶时间，你更像哪种？</div>
+      <button class="opt" id="h0"><b>✕</b>更像批评那种：我容易说重话</button>
+      <button class="opt" id="h1"><b>~</b>看情况，两种都有</button>
+      <button class="opt" id="h2"><b>♥</b>更像温暖那种：我一般能稳住</button>
+      <div class="insight" id="insight"><b>你的习惯</b>温暖的话怎么说，你其实已经知道。难的是累了、急了还能做到。累、赶时间、怕弄乱，最容易让人说重话。能意识到这点，就已经迈出第一步了。</div>
     </section>
     <section class="rstep">
-      <div class="panel-head">下次可以这样试试</div>
+      <div class="panel-head">下次可以这样做</div>
       <ol class="plan">
-        <li><b>停一下</b>开口之前，先深呼吸一次。</li>
-        <li><b>说出感受</b>“哎呀，倒了！真让人着急。”</li>
-        <li><b>一起解决</b>“要不要和我一起再搭一次？”</li>
+        <li><b>先停一下</b>开口前，深呼吸一次。</li>
+        <li><b>说出感受</b>“哎呀，倒了！是不是很着急？”</li>
+        <li><b>一起想办法</b>“我们一起再搭一次，好不好？”</li>
       </ol>
-      <p class="rnote">为什么有效：帮孩子说出感受能让 TA 更快平静下来；一起解决问题，会把一次失误变成一次练习。</p>
+      <p class="rnote">为什么有用：帮孩子说出感受，孩子会更快平静。一起想办法，一次失误就变成了一次练习。</p>
     </section>
     <section class="rstep">
-      <div class="panel-head">再练习一个时刻</div>
+      <div class="panel-head">再练一个场景</div>
       <div class="scen">
         <button class="scard" id="sc0"><em>🥛</em><b>打翻牛奶</b><span>早餐时</span></button>
         <button class="scard" id="sc1"><em>🌙</em><b>睡觉时间</b><span>“我还不困！”</span></button>
-        <button class="scard" id="sc2"><em>🧸</em><b>分享</b><span>和小伙伴一起</span></button>
+        <button class="scard" id="sc2"><em>🧸</em><b>分享玩具</b><span>和小伙伴一起玩</span></button>
       </div>
-      <div class="insight" id="saved"><b>✓ 已加入你的练习计划</b><span id="savedText"></span></div>
-      <div class="row2"><button class="retry" id="replayBtn">↺ 重玩积木塔场景</button><button class="retry" id="redesignBtn">✎ 重新设计宝宝</button></div>
+      <div class="insight" id="saved"><b>✓ 已加入练习清单</b><span id="savedText"></span></div>
+      <div class="row2"><button class="retry" id="replayBtn">↺ 再玩积木塔</button><button class="retry" id="redesignBtn">✎ 换个宝宝样子</button></div>
     </section>
     <button class="next-btn" id="rNext">下一步 →</button>
   </div>
 
   <div id="endcard" class="card fade">
-    <h2>下个时刻见</h2>
-    <p>每一次回应，都是一次练习的机会。<br>小小的修复，会慢慢累积起来。</p>
+    <h2>下次见</h2>
+    <p>说错了没关系，补回来就好。<br>一次一次，孩子都感受得到。</p>
   </div>
 
 </div>
@@ -908,10 +908,10 @@ const OPTIONS = {
   face: [
     { id: 'round', name: '圆脸', icon: face(), scale: [1, 1, 1], cheek: 1 },
     { id: 'oval', name: '鹅蛋脸', icon: face(15, 21, 3), scale: [0.96, 1.05, 0.98], cheek: 0.85 },
-    { id: 'chubby', name: '肉嘟嘟的脸颊', icon: face(21, 17, 6), scale: [1.04, 0.97, 1.02], cheek: 1.3 },
+    { id: 'chubby', name: '肉嘟嘟脸', icon: face(21, 17, 6), scale: [1.04, 0.97, 1.02], cheek: 1.3 },
   ],
   hair: [
-    { id: 'tuft', name: '一撮小呆毛', icon: face() + tuftSvg },
+    { id: 'tuft', name: '小呆毛', icon: face() + tuftSvg },
     { id: 'bob', name: '短发', icon: `<rect x="12" y="24" width="40" height="30" rx="12" fill="${HC}"/>` + face() + topCap },
     { id: 'pigtails', name: '双马尾', icon: `<circle cx="11" cy="30" r="8" fill="${HC}"/><circle cx="53" cy="30" r="8" fill="${HC}"/>` + face() + topCap },
     { id: 'curly', name: '卷发', icon: face() + [14, 20, 27, 34, 41, 47, 51, 13].map((x, i) => `<circle cx="${x + 1}" cy="${[28, 19, 14, 13, 15, 20, 28, 36][i]}" r="7" fill="${HC}"/>`).join('') },
@@ -920,7 +920,7 @@ const OPTIONS = {
     { id: 'onesie', name: '连体衣', icon: `<circle cx="14" cy="24" r="7" fill="#ffd46e"/><circle cx="50" cy="24" r="7" fill="#ffd46e"/><rect x="16" y="14" width="32" height="40" rx="15" fill="#ffd46e"/><ellipse cx="32" cy="36" rx="9" ry="11" fill="#fff2cc"/>` },
     { id: 'overalls', name: '背带裤', icon: `<rect x="12" y="14" width="40" height="18" rx="8" fill="#ff9e80"/><rect x="18" y="24" width="28" height="30" rx="6" fill="#5f86c4"/><rect x="20" y="12" width="4" height="14" fill="#5f86c4"/><rect x="40" y="12" width="4" height="14" fill="#5f86c4"/><circle cx="24" cy="29" r="2" fill="#ffd46e"/><circle cx="40" cy="29" r="2" fill="#ffd46e"/>` },
     { id: 'dress', name: '连衣裙', icon: `<circle cx="20" cy="18" r="6" fill="#f7a1bd"/><circle cx="44" cy="18" r="6" fill="#f7a1bd"/><path d="M23 14 H41 L52 54 H12 Z" fill="#f7a1bd"/><rect x="21" y="27" width="22" height="4" rx="2" fill="#fff"/><path d="M12 54 H52" stroke="#fff" stroke-width="3"/>` },
-    { id: 'tshirt', name: 'T 恤和长裤', icon: `<path d="M18 12 H46 L54 22 L47 27 V36 H17 V27 L10 22 Z" fill="#8fd3b3"/><path d="M18 36 H46 L45 56 H35 L32 44 L29 56 H19 Z" fill="#6c7fb3"/>` },
+    { id: 'tshirt', name: 'T恤长裤', icon: `<path d="M18 12 H46 L54 22 L47 27 V36 H17 V27 L10 22 Z" fill="#8fd3b3"/><path d="M18 36 H46 L45 56 H35 L32 44 L29 56 H19 Z" fill="#6c7fb3"/>` },
   ],
 };
 
@@ -1066,11 +1066,11 @@ const show = (el, on) => { el.classList.toggle('show', on); el.inert = !on; el.s
 // development check-in: common areas used to describe healthy early development
 const INDICATORS = [
   { name: '情绪安全感', domain: '依恋', harsh: -30, dis: -20, warm: +25 },
-  { name: '情绪调节', domain: '自我调节 · 平静下来', harsh: -26, dis: -18, warm: +18 },
-  { name: '自我价值感', domain: '自我概念', harsh: -28, dis: -22, warm: +22 },
-  { name: '坚持与好奇心', domain: '学习品质', harsh: -35, dis: -24, warm: +30 },
-  { name: '主动求助', domain: '社交沟通', harsh: -32, dis: -30, warm: +24 },
-  { name: '解决问题', domain: '认知 · 从错误中学习', harsh: -18, dis: -8, warm: +28 },
+  { name: '情绪调节', domain: '能自己平静下来', harsh: -26, dis: -18, warm: +18 },
+  { name: '自我价值感', domain: '怎么看自己', harsh: -28, dis: -22, warm: +22 },
+  { name: '坚持和好奇心', domain: '学习的劲头', harsh: -35, dis: -24, warm: +30 },
+  { name: '主动求助', domain: '开口沟通', harsh: -32, dis: -30, warm: +24 },
+  { name: '解决问题', domain: '从错误中学', harsh: -18, dis: -8, warm: +28 },
   { name: '亲子信任', domain: '亲子关系', harsh: -24, dis: -20, warm: +26 },
 ];
 const BASE = 55;
@@ -1093,26 +1093,26 @@ const indRows = [...ui.indicators.children].map(r => ({ bar: r.querySelector('i'
 const RESPONSES = {
   harsh: {
     style: '批评型', short: '批评型', color: 'var(--bad)', hex: '#e2677f',
-    child: '“我做了坏事。下次也许不该再找人帮忙了。”',
-    why: '<b>为什么：</b>意外刚发生时听到严厉的话，容易引发孩子的应激反应。如果经常这样，孩子可能学会隐藏错误、更早放弃，而不是练习怎么把事情弄好。',
+    child: '“我做错事了。下次还是别找人帮忙了吧。”',
+    why: '<b>为什么：</b>事情刚出错，就听到大人凶自己，孩子会一下子紧张起来。常常这样，孩子可能学会藏起错误、早早放弃，而不是学着把事情弄好。',
   },
   dis: {
-    style: '忽视型 · 放手不管', short: '忽视型', color: '#e0a030', hex: '#e0a030',
-    child: '“看来只能靠我自己了。没人会帮我的。”',
-    why: '<b>为什么：</b>保持冷静是好的，但把孩子的求助随手打发掉，会让 TA 觉得自己没被看见。时间久了，孩子可能不再开口求助，也会错过解决问题所需要的引导。',
+    style: '忽视型 · 让孩子自己扛', short: '忽视型', color: '#e0a030', hex: '#e0a030',
+    child: '“只能靠我自己了。没人会帮我。”',
+    why: '<b>为什么：</b>你没发火，这很好。可孩子来求助，一句话就被打发了，会觉得没人在意自己。时间长了，孩子可能不再开口求助，也少了跟大人学着解决问题的机会。',
   },
   warm: {
-    style: '温暖型 · 一起合作', short: '温暖型', color: 'var(--good)', hex: '#5bbf8a',
-    child: '“犯错没关系。我们可以一起把它弄好。”',
-    why: '<b>为什么：</b>保持平静、一起解决，就是一次“serve-and-return”（你来我往）式的互动。它能帮孩子平静下来，示范怎么解决问题，也告诉 TA：再试一次是安全的。',
+    style: '温暖型 · 一起想办法', short: '温暖型', color: 'var(--good)', hex: '#5bbf8a',
+    child: '“弄倒了也没关系。我们可以一起搭好。”',
+    why: '<b>为什么：</b>你稳住情绪，陪孩子一起搭，这就是“你来我往”的互动。孩子会更快平静，看到问题可以怎么解决，也知道：再试一次不用怕。',
   },
 };
-const EXAMPLE = { harsh: '“别再弄得乱七八糟了！”', dis: '“没事，你自己搭。”', warm: '“哎呀！我们一起再搭一次吧。”' };
+const EXAMPLE = { harsh: '“怎么又弄得乱七八糟！”', dis: '“没事，你自己搭吧。”', warm: '“哎呀，倒啦！我们一起再搭一次吧。”' };
 // prototype "write your own": a keyword reader, not real language understanding
 const KW = {
-  harsh: /\b(stop|mess|stupid|dumb|bad|hurry|clumsy|careless|told you|shut up|ugh|hate|naughty|wrong with you|annoying|knock it off|quit|again\?)\b|!{2,}|！{2,}|别闹|别弄|乱七八糟|烦死|笨|蠢|快点|真麻烦|闭嘴|讨厌|又来|怎么回事|不许|不听话/gi,
-  dis: /\b(fine|yourself|figure it out|not now|busy|later|whatever|deal with it|your problem|don'?t care|go away|no big deal|on your own|handle it)\b|没事|自己搭|自己弄|自己来|等会|等一下|待会|忙着|随便|别烦|没什么大不了|自己想办法/gi,
-  warm: /\b(together|it'?s ok(ay)?|okay|oops|let'?s|help you|try again|love|proud|here for you|hug|sorry|i'?m here|good try|build it)\b|一起|没关系|不要紧|哎呀|再试|再搭|帮你|我在|抱抱|爱你|对不起|真棒|别担心/gi,
+  harsh: /\b(stop|mess|stupid|dumb|bad|hurry|clumsy|careless|told you|shut up|ugh|hate|naughty|wrong with you|annoying|knock it off|quit|again\?)\b|!{2,}|！{2,}|别闹|别弄|乱七八糟|烦死|笨|蠢|快点|真麻烦|闭嘴|讨厌|又来|怎么回事|不许|不听话|又弄|别搭了|吵死|烦人/gi,
+  dis: /\b(fine|yourself|figure it out|not now|busy|later|whatever|deal with it|your problem|don'?t care|go away|no big deal|on your own|handle it)\b|没事|自己搭|自己弄|自己来|等会|等一下|待会|忙着|随便|别烦|没什么大不了|自己想办法|别找我|你自己看着办/gi,
+  warm: /\b(together|it'?s ok(ay)?|okay|oops|let'?s|help you|try again|love|proud|here for you|hug|sorry|i'?m here|good try|build it)\b|一起|没关系|不要紧|哎呀|再试|再搭|帮你|我在|抱抱|爱你|对不起|真棒|别担心|陪你|不怕|再来一次|我们一起/gi,
 };
 function classify(text) {
   const n = k => (text.match(KW[k]) || []).length, h = n('harsh'), d = n('dis'), w = n('warm');
@@ -1160,7 +1160,7 @@ function retry() {
 function buildLegend() {
   $('legend').innerHTML = ['harsh', 'dis', 'warm'].map(k => {
     const r = RESPONSES[k], tried = G.tried[k];
-    return `<span class="${tried ? 'tried' : 'untried'}"><i style="background:${r.hex}"></i>${r.short}${tried ? ' · 你试过' : ' · 未尝试'}</span>`;
+    return `<span class="${tried ? 'tried' : 'untried'}"><i style="background:${r.hex}"></i>${r.short}${tried ? ' · 试过' : ' · 没试'}</span>`;
   }).join('');
   for (const [el, k] of [[radarBad, 'harsh'], [radarDis, 'dis'], [radarGood, 'warm']]) {
     el.setAttribute('stroke-dasharray', G.tried[k] ? '' : '5 4'); el.style.opacity = G.tried[k] ? 1 : 0.55;
@@ -1214,15 +1214,15 @@ $('restartBtn').onclick = () => {
   G.phase = 'title'; run(['jump', -INTRO], ['play', -INTRO + 3.0]);
 };
 const HABIT_TEXT = [
-  '人在累了、赶时间或者担心弄乱的时候，最容易说出重话。这很常见——能觉察到，就是第一步。',
-  '大多数人都介于两者之间，而且每天状态都不一样。了解自己的触发点，能帮你在情绪上来之前及时察觉。',
-  '你其实已经知道温暖的回应是什么。难的是在压力下做到，所以值得练习“先停一下”。',
+  '人一累、一急，或者怕弄乱的时候，最容易说重话。这很常见。能意识到，就是第一步。',
+  '大多数人都在中间，每天状态还不一样。知道自己什么时候容易急，就能在火气上来前先停一下。',
+  '温暖的话怎么说，你其实已经知道。难的是急的时候也做到，所以值得练练“先停一下”。',
 ];
-const SCEN_NAMES = ['打翻牛奶', '睡觉时间', '分享'];
-const CHAPTERS = { create: [1, '设计你的宝宝'], intro: [2, '一个日常时刻'], choose: [3, '选择回应'], react: [3, '选择回应'],
-  feedback: [4, '孩子可能的反应'], rewind: [4, '再试一次'], reflect: [5, '回顾'] };
-const NARR_INTRO = [[2.0, 5.9, '宝宝正在玩积木塔…'], [6.1, 7.8, '哎呀——积木塔倒了！'], [7.9, 11.4, '宝宝转过头来向你求助。']];
-const NARR_WARM = [[28.1, 31.6, '你们一起把积木塔重新搭了起来。'], [31.7, 33.6, '搭好啦——耶！']];
+const SCEN_NAMES = ['打翻牛奶', '睡觉时间', '分享玩具'];
+const CHAPTERS = { create: [1, '给宝宝选样子'], intro: [2, '日常小时刻'], choose: [3, '你会怎么说'], react: [3, '你会怎么说'],
+  feedback: [4, '宝宝的感受'], rewind: [4, '再试一次'], reflect: [5, '总结'] };
+const NARR_INTRO = [[2.0, 5.9, '宝宝在搭积木塔…'], [6.1, 7.8, '哎呀，塔倒了！'], [7.9, 11.4, '宝宝转过头，想请你帮忙。']];
+const NARR_WARM = [[28.1, 31.6, '你们一起把塔重新搭好了。'], [31.7, 33.6, '搭好啦，耶！']];
 
 function updateUI(t, W) {
   const ph = G.phase, ch = G.chosen;
@@ -1247,8 +1247,8 @@ function updateUI(t, W) {
   show(ui.feedback, ph === 'feedback');
   if (ph === 'feedback') {
     const R = RESPONSES[ch.style], f = W - G.fbAt;
-    ui.fbYou.textContent = ch.text; ui.fbStyle.textContent = ch.unclear ? '不太明确 · 按中性理解' : R.style; ui.fbStyle.style.background = R.color;
-    ui.fbQuote.textContent = ch.unclear ? '“……我不太明白你的意思。”' : R.child; ui.fbWhy.innerHTML = R.why;
+    ui.fbYou.textContent = ch.text; ui.fbStyle.textContent = ch.unclear ? '没太看懂 · 先按中性算' : R.style; ui.fbStyle.style.background = R.color;
+    ui.fbQuote.textContent = ch.unclear ? '“嗯……你是什么意思呀？”' : R.child; ui.fbWhy.innerHTML = R.why;
     INDICATORS.forEach((d, i) => {
       const delta = d[ch.style], k = smooth(0.4 + i * 0.22, 1.4 + i * 0.22, f);
       indRows[i].bar.style.width = (BASE + delta * k) + '%';
@@ -1273,7 +1273,7 @@ function updateUI(t, W) {
     ui.insight.classList.toggle('on', G.habit >= 0);
     [...document.querySelectorAll('.plan li')].forEach((li, i) => li.classList.toggle('on', rs === 2 && W - G.rsAt > 0.3 + i * 0.7));
     ['sc0', 'sc1', 'sc2'].forEach((id, i) => { $(id).classList.toggle('picked', G.scen === i); });
-    if (G.scen >= 0) $('savedText').textContent = `“${SCEN_NAMES[G.scen]}”已加入你的练习清单——这个原型里还没做好这个场景，你可以先重玩积木塔场景。`;
+    if (G.scen >= 0) $('savedText').textContent = `“${SCEN_NAMES[G.scen]}”已加入练习清单。这个场景还在做，可以先再玩一次积木塔。`;
     ui.saved.classList.toggle('on', G.scen >= 0);
   }
 
