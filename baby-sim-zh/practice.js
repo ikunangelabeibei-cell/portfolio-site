@@ -2,6 +2,8 @@ import { STAGES, STYLES, LENSES, SCENARIOS, SOURCES, getLens, getVariant, checkp
 import { SCENE_INFO, STAGE_INFO } from './scene-content.js';
 export { STAGES, SCENARIOS } from './parenting-model.js';
 import { createCustomMode } from './custom-ui.js';
+import { theoryTag, FRAMEWORKS } from './evidence.js';
+import { THEORY_IDS } from './theory-library.js';
 
 const escapeHTML = value => String(value).replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
 const stageNote = '五个年龄阶段对应埃里克森（Erikson）心理社会发展理论的前五个阶段。年龄划分只是大致参考，并不是发展的“截止日期”。';
@@ -267,10 +269,11 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     const canExtend = last && turnLimit === 3 && (info()?.extraTurns?.length || 0) > 0;
     const before = moodAfter(round), after = moodAfter(round + 1);
     const n = escapeHTML(name);
-    return `${stepHead(4, '看分析', '你的回应属于哪一类、对孩子有什么影响、下次可以怎么做。', ` · 第 ${round + 1} 轮`)}
-      <section class="result-block"><h3>你的回应类型</h3><div class="type-row">${pill(style)}${delta(before, after)}</div>${style ? `<p>${LEVEL_SHORT[style.id]}</p>` : '<p>你自己写的回应，没有归类。</p>'}</section>
+    return `${stepHead(4, '循证分析', '你的回应属于哪一类、对孩子的发展有什么影响、下次可以怎么做。', ` · 第 ${round + 1} 轮`)}
+      ${theoryTag(`分析框架：MAPS 五级回应 × ${escapeHTML(lens().title)}的发展指标。`, ['maps', 'erikson'])}
+      <section class="result-block"><h3>回应类型 <small class="h-note">MAPS 框架</small></h3><div class="type-row">${pill(style)}${delta(before, after)}</div>${style ? `<p>${LEVEL_SHORT[style.id]}</p>` : '<p>你自己写的回应，没有归类。</p>'}</section>
       <section class="result-block"><h3>${n}心里可能在想</h3><p class="feel-box">“${imaginedPerspective(style?.id, lensId())}”</p><p class="fine">这是想象出来的感受，不是预测。</p></section>
-      <section class="result-block"><h3>对${n}成长的影响</h3>${areaList(style?.id)}</section>
+      <section class="result-block"><h3>对${n}发展的影响 <small class="h-note">${escapeHTML(lens().title)}</small></h3>${areaList(style?.id)}</section>
       <section class="result-block tip-block"><h3>${style?.id === 'level5' ? '先保证安全' : '下次可以这样做'}</h3><p>${tipFor(style?.id, lensId(), moment())}</p></section>
       <details class="more"><summary>想知道为什么？</summary><p>${responseExplanation(style?.id,lensId()).replaceAll('Mia',n).replaceAll('朵朵',n)}</p><p class="fine">依据：${lens().title}。<a href="${SOURCES[lens().source].url}" target="_blank" rel="noopener">看原始研究</a></p></details>
       <div class="sheet-actions">${button(last ? '完成这个场景' : '下一轮 →','next','next-btn')}${button('换个回应试试','retry','retry')}</div>
@@ -321,40 +324,46 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     panel.hidden = !inApp;
     if (custom.isCustom(G.phase)) panel.innerHTML = custom.html();
     if (G.phase === 'welcome') panel.innerHTML = `
+      <p class="cred"><span class="cred-rule" aria-hidden="true"></span><span>Harvard Graduate School of Education<small>哈佛大学教育研究生院 · 循证育儿研究项目</small></span></p>
       <h1 class="logo">宝宝模拟器</h1>
-      <p class="tagline">在这里，提前练习那些让人头疼的育儿时刻。</p>
-      <ol class="how-steps"><li><b>看</b>一个日常场景</li><li><b>选</b>你会怎么回应</li><li><b>看</b>孩子的感受和建议</li></ol>
-      <button class="mode-card primary" data-action="library"><b>练习日常场景</b><small>5 个常见场景，每个约 2 分钟</small><span aria-hidden="true">›</span></button>
-      <button class="mode-card" data-action="custom-start"><b>练习我自己的情况</b><small>写下你遇到的真实难题，AI 帮你分析</small><span aria-hidden="true">›</span></button>
-      <p class="fine">不打分，内容只保存在你的浏览器里。${button('研究依据','research','text-button inline')}</p>`;
+      <p class="tagline">以发展心理学与教育学研究为依据，在安全的模拟情境里，提前练习那些让人头疼的育儿时刻。</p>
+      <div class="stats" role="list"><div role="listitem"><b>${THEORY_IDS.length}</b><span>篇核对过的<br>研究文献与指南</span></div><div role="listitem"><b>5</b><span>个发展阶段<br>0–18 岁</span></div><div role="listitem"><b>5 级</b><span>MAPS<br>回应框架</span></div></div>
+      <button class="mode-card primary" data-action="library"><b>练习日常场景</b><small>5 个常见场景 · 每个约 2 分钟 · 即时反馈</small><span aria-hidden="true">›</span></button>
+      <button class="mode-card" data-action="custom-start"><b>分析我自己的情况</b><small>写下真实经历，获得有文献支持的分析和练习</small><span aria-hidden="true">›</span></button>
+      <div class="frameworks"><p>理论基础</p><ul>${FRAMEWORKS.map(f => `<li>${f.name}<i>${f.who}</i></li>`).join('')}</ul></div>
+      <p class="fine">不打分，内容只保存在你的浏览器里。${button('查看全部研究依据','research','text-button inline')}<br>本项目为哈佛大学教育研究生院学生的独立研究项目，并非哈佛大学官方产品；内容仅供学习参考，不能替代专业意见。</p>`;
     if (G.phase === 'library') panel.innerHTML = `
       <h2>选一个场景</h2><p class="step-hint">先选孩子的年龄，再点一个场景开始。</p>
       <p class="field-label">孩子多大？</p>
       <div class="age-toggle" role="tablist" aria-label="孩子的年龄">${AGES.map(id => { const s = stageInfo(id); return `<button role="tab" aria-selected="${id === stage}" data-age="${id}"><b>${escapeHTML(s.short)}</b><small>${escapeHTML(s.ages)}</small></button>`; }).join('')}</div>
       <p class="field-label">场景</p>
       <div class="scene-grid">${sceneTiles()}</div>
+      ${theoryTag('场景按孩子所处的发展阶段设计：每个阶段有不同的核心成长任务，同一种回应在不同年龄的效果也不同。', ['erikson'])}
       <div class="name-row"><label for="characterName">孩子的名字</label><input id="characterName" maxlength="24" value="${escapeHTML(name)}" autocomplete="off">${button('换个样子','design','text-button')}</div>`;
     if (G.phase === 'intro') panel.innerHTML = `
       ${stepHead(1, '看看发生了什么', '读一下情况，想好了就点下面的按钮。')}
       ${info() ? `<p class="scene-summary">${escapeHTML(named(info().summary))}</p><p class="need-line"><b>💡 提示</b> ${escapeHTML(named(info().need))}</p>` : ''}
+      ${theoryTag(`发展视角：${escapeHTML(lens().title)}。这是${escapeHTML(stageInfo(stage).short)}阶段（${escapeHTML(stageInfo(stage).ages)} 岁）的核心成长任务。`, ['erikson'])}
       ${button('想好了，选择回应 →','skip','next-btn big ready')}`;
     if (G.phase === 'choose') panel.innerHTML = `
       ${stepHead(2, '你会怎么回应？', '选一个最接近你平时做法的。没有标准答案。', turnLimit > 1 ? ` · 第 ${round + 1} 轮` : '')}
       <p class="child-line"><span>${escapeHTML(name)}</span>${escapeHTML(speech())}</p>
       <div class="choices">${order.map((index,position) => `<button class="choice" data-choice="${index}"><b>${String.fromCharCode(65+position)}</b><span>${escapeHTML(choices()[index])}</span></button>`).join('')}</div>
-      <div class="tray-links">${button('都不像？自己写一句','custom','text-button')}</div>`;
+      <div class="tray-links">${button('都不像？自己写一句','custom','text-button')}</div>
+      ${theoryTag('五个选项对应 MAPS 多维养育量表的五个层级：从温暖且有规矩（高支持型），到可能伤害孩子（高风险型）。', ['maps', 'baumrind'])}`;
     if (G.phase === 'react') {
       const entry = active();
       panel.innerHTML = `${stepHead(3, `${escapeHTML(name)}的反应`, `看看${escapeHTML(name)}听到后会怎样。`, ` · 第 ${round + 1} 轮`)}
         <p class="you-line"><span>你</span>${escapeHTML(entry.text)}</p>
         ${entry.reply ? `<p class="child-line reply"><span>${escapeHTML(name)}</span>${escapeHTML(entry.reply)}</p>` : ''}
         <p class="mood-row">${escapeHTML(name)}的心情 ${delta(moodAfter(round), mood())}</p>
+        ${theoryTag('孩子的反应依据亲子互动研究：大人每一次回应，都会马上影响孩子的情绪和下一步行为。', stage === 'infant' ? ['tronick', 'bowlby-ainsworth'] : ['tronick', 'patterson'])}
         ${button('看分析 →','analyze','next-btn')}`;
     }
     if (G.phase === 'analysis') panel.innerHTML = analysis();
     if (G.phase === 'summary') panel.innerHTML = summary();
     if (G.phase === 'journal') panel.innerHTML = `<h2>我的成长日记</h2>${journal.length ? journal.slice().reverse().map(j => `<article class="ex-card"><header><b>${escapeHTML(j.name)}</b><small>${escapeHTML(j.date)}</small></header>${j.question ? `<p class="fine">问题：${escapeHTML(j.question)}</p>` : ''}${j.turns.map(h => `<p class="ex-you"><span>${escapeHTML(styleName(h))}${h.aiEstimated ? ' · AI 估计' : ''}</span>${escapeHTML(h.text)}</p>${h.analysis?.betterResponse ? `<p class="fine">更好的回应方式：${escapeHTML(h.analysis.betterResponse)}</p>` : ''}`).join('')}</article>`).join('') : '<p>完成一个场景后，记录会出现在这里，只保存在这个浏览器中。</p>'}<div class="sheet-actions">${button('全部场景','library','next-btn')}${journal.length ? button('下载','download','retry') : ''}</div>`;
-    if (G.phase === 'research') panel.innerHTML = `<h2>研究依据</h2><p>${stageNote}</p><p>五种回应类型来自一本基于 MAPS 养育框架的练习手册。MAPS 测量七种养育行为；这里的五个层级是一种解读，不是临床分型。婴儿和幼儿的例子是针对更小年龄做的改编。</p><p>爱心、孩子的反应和各个方面都是为了帮助你反思而写的，不是测试，也不是测量。</p><ul class="source-list">${SOURCES.map(s => `<li><a href="${s.url}" target="_blank" rel="noopener">${s.title}</a></li>`).join('')}</ul><p><a href="research/parenting-development-review.md" target="_blank">完整文献综述（英文）</a></p><div class="sheet-actions">${G.chosen && history[round] ? button('回到场景','back-analysis','next-btn') : button('全部场景','library','next-btn')}</div>`;
+    if (G.phase === 'research') panel.innerHTML = `<h2>研究依据</h2><p class="fine">本项目为哈佛大学教育研究生院（Harvard Graduate School of Education）学生的独立研究项目，并非哈佛大学官方产品。</p><p>${stageNote}</p><p>五种回应类型来自一本基于 MAPS 养育框架的练习手册。MAPS 测量七种养育行为；这里的五个层级是一种解读，不是临床分型。婴儿和幼儿的例子是针对更小年龄做的改编。</p><p>爱心、孩子的反应和各个方面都是为了帮助你反思而写的，不是测试，也不是测量。</p><ul class="source-list">${SOURCES.map(s => `<li><a href="${s.url}" target="_blank" rel="noopener">${s.title}</a></li>`).join('')}</ul><p><a href="research/parenting-development-review.md" target="_blank">完整文献综述（英文）</a></p><div class="sheet-actions">${G.chosen && history[round] ? button('回到场景','back-analysis','next-btn') : button('全部场景','library','next-btn')}</div>`;
     panel.scrollTop = 0;
     if (phaseChanged) {
       const heading = panel.querySelector('h1,h2,button');

@@ -1,9 +1,13 @@
-// "Your own situation": a parent describes a real moment (5W + question), Gemini proposes five
-// responses (one per MAPS-based level), and the parent's choice is analyzed with citations
-// drawn only from the verified theory library.
+// "Your own situation": learn, then practise.
+// 1) The parent describes a real moment and how they actually responded (3 short steps).
+// 2) The AI analyzes that response and gives 2–3 better ones, each with the reason and a citation
+//    from the verified theory library.
+// 3) A similar practice case: the parent picks a response, explains why, and gets feedback
+//    on whether the reasoning used what they just learned.
 import { STAGES, STYLES, LENSES, getLens } from './parenting-model.js';
-import { validateIntake, wordingNudges, understandScenario, analyzeChoice, applyFollowUps, ConfigMissingError } from './custom-scenario.js';
-import { getTheory, formatReference } from './theory-library.js';
+import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js';
+import { getTheory, formatReference, THEORY_IDS } from './theory-library.js';
+import { theoryTag, cite } from './evidence.js';
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DRAFT_KEY = 'baby-sim-custom-draft';
@@ -12,26 +16,27 @@ const FOOTER = '<p class="practice-note custom-footer">Educational practice, not
 const SUPPORT = `<div class="safety-panel" role="alert"><b>Safety first</b><p>If anyone is in immediate danger, call your local emergency number (911 in the US).</p><ul><li><b>Childhelp National Child Abuse Hotline:</b> call or text <a href="tel:18004224453">1-800-422-4453</a> (24/7, US)</li><li><b>988 Suicide &amp; Crisis Lifeline:</b> call or text <a href="tel:988">988</a> (24/7, US)</li><li>Feeling close to losing control? Place the child somewhere safe, step away for a few minutes, and call someone you trust.</li></ul></div>`;
 // Editable example situations, one per age stage, so a parent can press Continue without typing.
 export const PRESETS = {
-  infant: { who:'Just the two of us', where:'At home, the baby’s room', when:'Bedtime, tired, short nap today', what:'I put the baby in the crib and walked to the door. Within seconds they cried hard and arched their back. I picked them up and the crying stopped. I put them down again and it started again. Now they are crying and reaching toward me while I stand in the doorway, sighing “not again.”', whyChild:'Tired, wanted me close', whyParent:'Exhausted, worried', question:'How do I respond to bedtime crying without ignoring my baby or starting a habit I can’t keep up?' },
-  toddler: { who:'Strangers nearby', where:'Grocery store checkout', when:'After daycare, hungry', what:'At the checkout my toddler grabbed a candy bar. I said “not today” and put it back. They dropped to the floor, kicked, and screamed “Mine! I want it!” while people turned to look. I told them to get up because people were staring.', whyChild:'Tired, hungry', whyParent:'Embarrassed, rushed', question:'What should I say in the moment so they calm down but I still say no?' },
-  preschool: { who:'A sibling', where:'At home, living room', when:'Weekend morning', what:'My 4-year-old was building a block tower. Their little sibling knocked it over. My child yelled “I hate you!” and pushed the sibling, who fell on the rug and cried. Now my child is standing over them with fists clenched, shouting “They ruined it!”', whyChild:'Frustrated, proud of the tower', whyParent:'Worried, angry', question:'How can I stop the pushing while still acknowledging that my child was really upset?' },
-  school: { who:'Just the two of us', where:'At home, kitchen', when:'After school, I just got home from work', what:'My 9-year-old showed me a math test with 58%. When I asked about it, they threw the paper on the table and said “I’m just stupid at math. Why even try?” and turned away. Earlier in the week they said they had studied.', whyChild:'Embarrassed, afraid I’d be disappointed', whyParent:'Disappointed, worried', question:'How do I talk about a bad grade so my child keeps trying instead of giving up?' },
-  teen: { who:'A sibling asleep down the hall', where:'At home, their bedroom door', when:'11:30 pm on a school night', what:'We agreed phones go off at 10:30. At 11:30 I saw light under the door: my 15-year-old was messaging friends. I asked them to put it away. Without looking up they said “You never trust me. Everyone else is allowed. Just leave me alone!” and kept typing.', whyChild:'Wanted independence, something going on with friends', whyParent:'Frustrated, worried about sleep', question:'How do I enforce our phone agreement without damaging trust or starting a fight every night?' },
+  infant: { who:'Just the two of us', where:'At home, the baby’s room', when:'Bedtime, tired, short nap today', what:'I put the baby in the crib and walked to the door. Within seconds they cried hard and arched their back. I picked them up and the crying stopped. I put them down again and it started again. Now they are crying and reaching toward me.', whyChild:'Tired, wanted me close', whyParent:'Exhausted, worried', parentDid:'I stood in the doorway, sighed “not again,” and didn’t go back in.', question:'How do I respond to bedtime crying without ignoring my baby or starting a habit I can’t keep up?' },
+  toddler: { who:'Strangers nearby', where:'Grocery store checkout', when:'After daycare, hungry', what:'At the checkout my toddler grabbed a candy bar. I said “not today” and put it back. They dropped to the floor, kicked, and screamed “Mine! I want it!” while people turned to look.', whyChild:'Tired, hungry', whyParent:'Embarrassed, rushed', parentDid:'I said, “Get up right now! Everyone is looking at you.”', question:'What should I say in the moment so they calm down but I still say no?' },
+  preschool: { who:'A sibling', where:'At home, living room', when:'Weekend morning', what:'My 4-year-old was building a block tower. Their little sibling knocked it over. My child yelled “I hate you!” and pushed the sibling, who fell on the rug and cried. Now my child is standing over them with fists clenched, shouting “They ruined it!”', whyChild:'Frustrated, proud of the tower', whyParent:'Worried, angry', parentDid:'I shouted, “No pushing! Go to your room!”', question:'How can I stop the pushing while still acknowledging that my child was really upset?' },
+  school: { who:'Just the two of us', where:'At home, kitchen', when:'After school, I just got home from work', what:'My 9-year-old showed me a math test with 58%. When I asked about it, they threw the paper on the table and said “I’m just stupid at math. Why even try?” and turned away.', whyChild:'Embarrassed, afraid I’d be disappointed', whyParent:'Disappointed, worried', parentDid:'I said, “If you had really studied, you wouldn’t have gotten this score.”', question:'How do I talk about a bad grade so my child keeps trying instead of giving up?' },
+  teen: { who:'A sibling asleep down the hall', where:'At home, their bedroom door', when:'11:30 pm on a school night', what:'We agreed phones go off at 10:30. At 11:30 I saw light under the door: my 15-year-old was messaging friends. I asked them to put it away. Without looking up they said “You never trust me. Everyone else is allowed. Just leave me alone!” and kept typing.', whyChild:'Wanted independence, something going on with friends', whyParent:'Frustrated, worried about sleep', parentDid:'I said, “Give me that phone now, or you lose it for a week.”', question:'How do I enforce our phone agreement without damaging trust or starting a fight every night?' },
 };
-// Three short screens. Chips answer most of it with a tap; only "what happened" and the question need typing.
+// Three short screens: the situation, what happened, and how the parent actually responded.
 const STEPS = [
-  { w:'The basics', title:'The basics', hint:'Tap what fits. Type only if nothing does.', fields:[
+  { w:'The basics', tag:['Context shapes behavior: the same action can mean very different things at different ages and in different settings.', ['erikson']], title:'What was the situation?', hint:'Tap what fits. Type only if nothing does.', fields:[
     { id:'where', label:'Where?', line:true, placeholder:'or type a place', chips:['At home','Grocery store','In the car','School pickup','Restaurant','Playground'] },
     { id:'when', label:'When?', line:true, placeholder:'or type a time', chips:['Morning rush','After school/daycare','Dinner time','Bedtime','Tired','Hungry','Rushing'] },
     { id:'who', label:'Who else was there?', line:true, placeholder:'or type who', chips:['Just the two of us','A sibling','My partner','Grandparents','Strangers nearby'] }] },
-  { w:'What happened', title:'What happened?', hint:'In order, like a camera: what you said, what {name} said or did. Stop at the moment you got stuck. Real words in quotes help.', fields:[
-    { id:'what', label:'What happened', big:true, placeholder:'e.g. I said “not today” and put the candy back. She dropped to the floor and screamed “Mine!” I told her to get up.' },
+  { w:'What happened', tag:['Describe what the child said and did before guessing at feelings. Noticing is the first step of emotion coaching, and it keeps the analysis objective.', ['gottman']], title:'What happened with {name}?', hint:'In order, like a camera, up to the last thing {name} said or did. How you responded comes in the next step.', fields:[
+    { id:'what', label:'What happened (real words in quotes help)', big:true, placeholder:'e.g. I said “not today” and put the candy back. She dropped to the floor and screamed “Mine! I want it!”' },
     { id:'whyChild', label:'{name} seemed… (optional)', chipsOnly:true, chips:['Tired','Hungry','Frustrated','Wanted control','Embarrassed','Scared','Wanted attention'] },
     { id:'whyParent', label:'You felt… (optional)', chipsOnly:true, chips:['Stressed','Embarrassed','Angry','Worried','Rushed','Exhausted'] }] },
-  { w:'Your question', title:'What do you want to know?', hint:'Pick one or write your own. The analysis answers it directly.', fields:[
-    { id:'question', label:'Your question', placeholder:'e.g. What should I say so she calms down but I still say no?', set:true, chips:['What should I say in that exact moment?','How do I hold the limit without a meltdown?','How do I stay calm when I feel like this?','How can I prevent this next time?','How do I repair things afterwards?'] }] },
+  { w:'Your response', tag:['Your response is analyzed against the five levels of the MAPS parenting framework and the developmental task for this age.', ['maps', 'erikson']], title:'How did you actually respond?', hint:'Write what you really said or did. There is no grade; the analysis focuses on this response.', fields:[
+    { id:'parentDid', label:'What you said or did', placeholder:'e.g. I said, “Get up right now! Everyone is looking at you.”' },
+    { id:'question', label:'What do you most want to know? (optional)', placeholder:'e.g. What could I say so she calms down?', set:true, chips:['What should I say in that exact moment?','How do I hold the limit without a meltdown?','How do I stay calm when I feel like this?','How do I repair things afterwards?'] }] },
 ];
-const STEP_REQUIRED = { 1:['what'], 2:['question'] };
+const STEP_REQUIRED = { 1:['what'], 2:['parentDid'] };
 // Retry once on a timeout or a temporary Gemini 5xx ("high demand"); both usually clear within seconds.
 const withRetry = async fn => { try { return await fn({ timeoutMs: 45000 }); } catch (e) { if (!e?.timeout && !(e?.status >= 500)) throw e; if (!e?.timeout) await new Promise(r => setTimeout(r, 2500)); return fn({ timeoutMs: 50000 }); } };
 const shuffle = () => { const r = [0,1,2,3,4]; for (let i = 4; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
@@ -46,12 +51,14 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
   const isEmpty = () => !Object.values(intake).some(v => String(v || '').trim());
   let errors = {};
   let step = 0;
-  let followRound = 0;
-  let understanding = null;
   let analysis = null;
-  let choice = null;
+  let choice = null;       // the parent's own response, analyzed
+  let practice = null;     // the current practice case
+  let practicePick = null; // { level, text } picked in the practice case
+  let reason = '';         // why the parent picked it
+  let feedback = null;
+  let pastPractice = [];   // situations already used, so the next case is different
   let order = shuffle();
-  let writing = false;
   let saved = false;
   let message = '';
   let token = 0;
@@ -67,7 +74,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
 
   const focusFirst = () => setTimeout(() => document.querySelector('#practice textarea[data-field]')?.focus(), 0);
   // Questions picked or typed without "?" get one, rather than an error.
-  const tidyQuestion = () => { const q = String(intake.question || '').trim(); if (q && !/[?？]$/.test(q)) { intake.question = `${q.replace(/[.!]+$/, '')}?`; saveDraft(); } };
+  const tidyQuestion = () => { const q = String(intake.question || '').trim(); if (q && !/[?？]$/.test(q)) { intake.question = `${q.replace(/[.!,]+$/, '')}?`; saveDraft(); } };
   function friendly(error) {
     if (error instanceof ConfigMissingError || error?.name === 'ConfigMissingError') return 'The AI connection isn’t set up yet. Add your Gemini key to gemini-config.js, or set geminiProxyUrl in app-config.js (see worker/README.md).';
     return error?.message || 'Something went wrong while contacting the AI. Please try again.';
@@ -100,50 +107,64 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     const S = STEPS[step];
     const progress = `<ol class="w-steps" aria-label="Progress">${STEPS.map((x, i) => `<li class="${i < step ? 'done' : i === step ? 'now' : ''}"><button type="button" data-step="${i}" ${i > step ? 'disabled' : ''} aria-label="Step ${i + 1}: ${escapeHTML(x.w)}">${escapeHTML(x.w)}</button></li>`).join('')}</ol>`;
     const identity = step === 0 ? `<div class="identity-controls custom-identity"><div><label for="cName">Child’s name</label><input id="cName" maxlength="24" value="${escapeHTML(name())}" autocomplete="off"></div><div><label for="cStage">Age</label><select id="cStage">${Object.entries(STAGES).map(([id,s]) => `<option value="${id}" ${id === stage() ? 'selected' : ''}>${s.label}</option>`).join('')}</select></div></div>` : '';
-    const preset = step === 0 ? `<div class="preset-bar">${presetStage ? `<span>✨ An <b>example</b> is filled in for this age. Walk through it, edit anything, or ${btn('practise it now','c-quick','text-button inline')}</span>${btn('Clear all','c-clear','text-button')}` : `<span>Want an example to start from?</span>${btn('Use an example','c-preset','text-button')}`}</div>` : '';
+    const preset = step === 0 ? `<div class="preset-bar">${presetStage ? `<span>An <b>example</b> is filled in for this age. Edit anything, or ${btn('analyze this example now','c-quick','text-button inline')}</span>${btn('Clear all','c-clear','text-button')}` : `<span>Not sure what to write?</span>${btn('Use an example','c-preset','text-button')}`}</div>` : '';
     const last = step === STEPS.length - 1;
-    return `<div class="eyebrow">YOUR OWN SITUATION · ${step + 1} OF ${STEPS.length}</div>${progress}
+    return `<div class="eyebrow">Step ${step + 1} of ${STEPS.length} · ${escapeHTML(S.w)}</div>${progress}
       <h2>${escapeHTML(named(S.title))}</h2>${S.hint ? `<p class="field-hint step-hint">${escapeHTML(named(S.hint))}</p>` : ''}
       ${preset}${identity}${S.fields.map(fieldHTML).join('')}
       ${step === 1 ? `<div id="nudgeBox">${nudgeHTML()}</div>` : ''}
-      <div class="step-nav">${step ? btn('← Back','c-back') : btn('Cancel','library')}${btn(last ? 'Continue →' : 'Next →', last ? 'c-submit' : 'c-next', 'next-btn')}</div>${step === 0 ? FOOTER : ''}`;
+      ${S.tag ? theoryTag(S.tag[0], S.tag[1]) : ''}
+      <div class="step-nav">${step ? btn('← Back','c-back') : btn('Cancel','library')}${btn(last ? 'Analyze my response →' : 'Next →', last ? 'c-submit' : 'c-next', 'next-btn')}</div>${step === 0 ? FOOTER : ''}`;
   }
-  function loadingHTML(text) {
-    return `<div class="eyebrow">YOUR OWN SITUATION</div><h2>${escapeHTML(text)}</h2><div class="ai-loading" aria-live="polite"><span></span><span></span><span></span></div><p class="scene-context">The AI is reading your description against the five response patterns and the ${escapeHTML(lens().title)} lens. This usually takes a few seconds.</p>${btn('Cancel','c-cancel')}`;
+  const LOADING = {
+    'custom-loading': ['Analyzing your response…', `Checking your response against ${THEORY_IDS.length} verified research sources, assessing its likely effect on development, and drafting better alternatives. This takes about 10–20 seconds.`],
+    'custom-practice-loading': ['Preparing a practice case…', 'A situation similar to yours but not the same: practicing in a new context is how a skill transfers.'],
+    'custom-feedback-loading': ['Reviewing your answer…', 'Your chosen response and your reasoning are assessed separately, to see whether you applied the principles you just learned.'],
+  };
+  function loadingHTML() {
+    const [title, text] = LOADING[G.phase] || LOADING['custom-loading'];
+    return `<div class="eyebrow">One moment</div><h2>${title}</h2><div class="ai-loading" aria-live="polite"><span></span><span></span><span></span></div><p class="scene-context">${text}</p>${btn('Cancel','c-cancel','text-button')}`;
   }
-  // Shown only when the AI needs one or two missing details. Nothing the parent typed is repeated back.
-  function confirmHTML() {
-    const follow = understanding.followUps || [];
-    return `<div class="eyebrow">YOUR OWN SITUATION · ONE MORE THING</div><h2>${follow.length === 1 ? 'One quick detail' : 'Two quick details'}</h2>
-      <p class="field-hint step-hint">So ${escapeHTML(name())}’s reaction in the practice matches what really happened. Skip if you don’t remember.</p>
-      <div class="follow-ups">${follow.map((f, i) => `<label for="fu-${i}">${escapeHTML(f.question)}</label><input id="fu-${i}" data-fu="${i}" maxlength="300" autocomplete="off">`).join('')}</div>
-      <div class="step-nav">${btn('Skip','c-confirm')}${btn('Continue →','c-followup','next-btn')}</div>`;
+  // Practice, step 1: a similar case and five responses (keys A–E also work).
+  function practiceHTML() {
+    const pr = practice;
+    return `<div class="eyebrow">Practice · Step 1 of 2</div><h2>A new situation: try what you learned</h2>
+      <p class="field-hint step-hint">Read the situation and pick the response you think works best. Next, you’ll explain why.</p>
+      <p class="scene-summary">${escapeHTML(pr.situation)}</p>
+      <blockquote class="custom-line"><small>${escapeHTML(name())} ${stage() === 'infant' ? 'signals' : 'says'}</small>${escapeHTML(pr.childLine)}</blockquote>
+      ${order.map((i, pos) => `<button class="opt dialogue-choice" data-cchoice="${i}"><b>${String.fromCharCode(65 + pos)}</b><span>${escapeHTML(pr.options[i].text)}</span></button>`).join('')}
+      ${theoryTag('Practicing in a new situation with immediate feedback builds parenting self-efficacy: the belief that you can do it again next time.', ['bandura'])}`;
   }
-  function chooseHTML() {
-    const u = understanding;
-    if (writing) return `<div class="eyebrow">${escapeHTML(u.setting || 'Your situation')} · ${escapeHTML(name())}</div><h2>What would you say?</h2><label for="cWrite">Your words or action</label><textarea id="cWrite" maxlength="500"></textarea><p class="practice-note">The AI estimates which of the five patterns your words are closest to. The analysis labels this an AI estimate.</p><div class="custom-actions">${btn('Say it','c-write-send','next-btn')}${btn('Back to choices','c-write-cancel')}</div>${FOOTER}`;
-    return `<div class="eyebrow">${escapeHTML(u.setting || 'Your situation')} · ${escapeHTML(name())}</div><h2>How would you respond?</h2>
-      ${u.safety !== 'none' ? SUPPORT + (u.safetyNote ? `<p class="scene-context">${escapeHTML(u.safetyNote)}</p>` : '') : ''}
-      <details class="understood"><summary>What we understood</summary><dl class="w-summary">${[['Who',u.summary.who],['Where',u.summary.where],['When',u.summary.when],['What',u.summary.what],['Why',u.summary.why]].filter(([,v]) => v && v !== 'Not described.').map(([k,v]) => `<div><dt>${k}</dt><dd>${escapeHTML(v)}</dd></div>`).join('')}</dl>${btn('Edit details','c-edit','text-button')}</details>
-      <blockquote class="custom-line"><small>${escapeHTML(name())} ${stage() === 'infant' ? 'signals' : 'says or does'}</small>${escapeHTML(u.childLine)}</blockquote>
-      <p class="turn-counter">Pick the response closest to what you would really do, not the “right” one.</p>
-      ${order.map((i, pos) => `<button class="opt dialogue-choice" data-cchoice="${i}"><b>${String.fromCharCode(65 + pos)}</b><span>${escapeHTML(u.options[i].text)}</span></button>`).join('')}
-      ${btn('Write your own…','c-write','opt write')}${FOOTER}`;
+  // Practice, step 2: say why.
+  function whyHTML() {
+    return `<div class="eyebrow">Practice · Step 2 of 2</div><h2>Why did you choose this?</h2>
+      <p class="field-hint step-hint">Explain in a sentence or two. Think about what you just learned: what does ${escapeHTML(name())} need, and how does this response help?</p>
+      <div class="confirm-line"><div class="confirm-head"><small>Your chosen response</small>${btn('Choose again','c-repick','text-button')}</div><p>${escapeHTML(practicePick.text)}</p></div>
+      <label for="cReason" class="field-label">My reasoning</label><textarea id="cReason" rows="4" maxlength="500" placeholder="e.g. Naming her feeling first helps her hear the limit.">${escapeHTML(reason)}</textarea>
+      <div class="step-nav">${btn('← Back','c-repick')}${btn('Submit for feedback →','c-submit-why','next-btn')}</div>
+      ${theoryTag('Putting your reasoning into words helps internalize a new practice as your own principle, so you can apply it in new situations.', ['vygotsky'])}`;
   }
-  function reactHTML() {
-    return `<div class="eyebrow">YOU RESPONDED</div><h2>${escapeHTML(name())} pauses…</h2><p class="selected-dialogue">${escapeHTML(choice.text)}</p>
-      ${analysis ? btn('See the analysis →','c-show-analysis','next-btn') : `<div class="ai-loading" aria-live="polite"><span></span><span></span><span></span></div><p class="scene-context">Analyzing your response against developmental research…</p>`}`;
+  // Practice result: feedback on the choice and on the reasoning.
+  function feedbackHTML() {
+    const f = feedback, style = STYLES[practicePick.level - 1], best = practice.options.find(o => o.level === 1);
+    const applied = { yes: ['Applied what you learned', 'good'], partly: ['Partly applied', 'mixed'], no: ['Worth another look', 'bad'] }[f.applied];
+    return `<div class="eyebrow">Practice · Feedback</div><h2>Your answer</h2>
+      <section class="result-block"><h3>Your chosen response <small class="h-note">MAPS level</small></h3><div class="type-row"><span class="stylepill" style="background:${style.color}">${escapeHTML(style.name)}</span></div><p>${escapeHTML(practicePick.text)}</p><p>${escapeHTML(f.choiceFeedback)}</p>
+        ${practicePick.level !== 1 && best ? `<p class="better-pick"><b>The strongest option was:</b> ${escapeHTML(best.text)}</p>` : ''}</section>
+      <section class="result-block"><h3>Your reasoning</h3><p class="reason-quote">“${escapeHTML(reason || '(no reason given)')}”</p><p><span class="applied ${applied[1]}">${applied[0]}</span></p><p>${escapeHTML(f.reasonFeedback)}</p>${citeInline(f.theoryId)}</section>
+      <section class="result-block tip-block"><h3>Remember this</h3><p>${escapeHTML(f.tip)}</p></section>
+      <div class="analysis-actions">${btn('Another practice case →','c-practice','next-btn')}${btn('Back to the analysis','c-back-analysis')}${btn('New situation','c-new','text-button')}</div>`;
   }
   // Inline evidence: the research that backs a point sits right under it, with the finding and a link.
   function citeInline(id) {
     const t = id && getTheory(id);
     if (!t) return '';
-    const shortAuthor = t.author.split(/,|&| and /)[0].trim().split(' ').pop() + (/,|&| and /.test(t.author) ? ' et al.' : '');
+    const shortAuthor = cite(id).replace(/, [^,]+$/, ''); // "Ryan & Deci", "Gottman et al." from the theory library
     const finding = t.quote ? `“${escapeHTML(t.quote)}”` : escapeHTML(t.keyIdea);
     return `<span class="cite-inline"><span class="cite-who">📚 ${escapeHTML(shortAuthor)} (${escapeHTML(t.year)})</span><span class="cite-finding">${finding}${t.quote && t.quoteSource ? ` <small>(${escapeHTML(t.quoteSource)})</small>` : t.quote ? '' : ' <small>(paraphrased)</small>'}</span><a href="${escapeHTML(t.url)}" target="_blank" rel="noopener" aria-label="Source: ${escapeHTML(t.author)} ${escapeHTML(t.year)}">${escapeHTML(t.publication || t.title)} ↗</a></span>`;
   }
   // Every block says what it refers to and why it is worth reading.
-  const guide = (refers, why) => `<p class="block-guide"><span><b>Refers to</b> ${refers}</span><span><b>Why read this</b> ${why}</span></p>`;
+  const guide = (refers, why) => `<p class="block-guide"><span><b>Refers to</b> ${refers}</span><span><b>Why it matters</b> ${why}</span></p>`;
   function analysisHTML() {
     const a = analysis;
     const style = STYLES[a.level - 1];
@@ -151,8 +172,8 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     const n = escapeHTML(name());
     const factorOf = id => L.factors.find(x => x.id === id);
     const points = a.points?.length ? a.points : [{ text: a.why, theoryId: a.theories?.[0]?.id }];
-    const steps = (a.steps || []).map(x => typeof x === 'string' ? { text: x, theoryId: null } : x);
-    const cited = [...new Set([...points, ...steps].map(x => x.theoryId).concat(a.answerTheoryId).filter(id => id && getTheory(id)))];
+    const better = a.betterResponses?.length ? a.betterResponses : [{ text: a.betterResponse, why: '', theoryId: null }];
+    const cited = [...new Set([...points, ...better].map(x => x.theoryId).concat(a.answer ? a.answerTheoryId : null).filter(id => id && getTheory(id)))];
     const rows = (a.factors || []).map(f => ({ f, factor: factorOf(f.id), d: DIRECTION[f.direction] || DIRECTION.mixed })).filter(r => r.factor);
     const table = `<table class="glance-table"><thead><tr><th scope="col">Area</th><th scope="col">Effect</th><th scope="col">What your response did</th></tr></thead><tbody>
       <tr class="overall"><th scope="row">Overall pattern</th><td><span class="stylepill" style="background:${style.color}">${escapeHTML(style.name)}</span></td><td>${escapeHTML(a.verdict)}</td></tr>
@@ -160,105 +181,108 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     const point = pt => {
       const factor = factorOf(pt.factorId);
       const row = factor ? rows.find(r => r.f.id === pt.factorId) : null;
-      const refers = `${pt.quote ? `your words <q>${escapeHTML(pt.quote)}</q>` : 'your response'}${factor ? ` · table row <b class="row-tag ${row?.f.direction || ''}">${escapeHTML(factor.name)}</b>` : ''}`;
+      const refers = `${pt.quote ? `your words <q>${escapeHTML(pt.quote)}</q>` : 'your response as a whole'}${factor ? ` · table row <b class="row-tag ${row?.f.direction || ''}">${escapeHTML(factor.name)}</b>` : ''}`;
       const lower = t => String(t || '').replace(/^./, c => c.toLowerCase()).replace(/\.$/, '');
-      const why = factor ? `it explains why ${escapeHTML(factor.name)} is “${escapeHTML((row ? (DIRECTION[row.f.direction] || DIRECTION.mixed).label : 'mixed').toLowerCase())}”. This area is about ${escapeHTML(lower(factor.focus))}.` : `it shows how ${n} is likely to take these words in this moment.`;
+      const why = factor ? `it explains why ${escapeHTML(factor.name)} is “${escapeHTML((row ? (DIRECTION[row.f.direction] || DIRECTION.mixed).label : DIRECTION.mixed.label).toLowerCase())}”. This area is about ${escapeHTML(lower(factor.focus))}.` : `it shows how ${n} is likely to take these words in this moment.`;
       return `<div class="evidence-point">${guide(refers, why)}<p>${escapeHTML(pt.text)}</p>${citeInline(pt.theoryId)}</div>`;
     };
-    return `<div class="analysis-heading"><div class="eyebrow">YOUR SITUATION · ANALYSIS</div><h2>Your response, analyzed</h2></div>
-      <div class="fb-row fb-you"><div class="ava">You</div><div><span class="who">You said</span><div class="line">${escapeHTML(choice.text)}</div>${a.estimated ? '<small>Pattern estimated by AI from your own words.</small>' : ''}</div></div>
-      ${a.level === 5 ? SUPPORT : ''}
-      <section class="evidence-block glance"><h3>1 · At a glance</h3>${guide(`your response, scored on the areas of development that matter most at this age (${escapeHTML(L.title)})`, 'it shows in one look what went well and what to work on. Each comment below explains one row.')}${table}</section>
-      <section class="evidence-block"><h3>2 · What ${n} might be ${stage() === 'infant' ? 'experiencing' : 'thinking'}</h3>${guide(`${n}’s moment: <q>${escapeHTML(understanding.childLine)}</q>`, `${n}’s reaction makes more sense from the inside. This is imagined, not a prediction.`)}<p class="perspective">“${escapeHTML(a.perspective)}”</p></section>
-      <section class="evidence-block"><h3>3 · Why: your words, line by line</h3>${points.map(point).join('')}</section>
-      <section class="evidence-block better-way"><h3>4 · ${a.level === 5 ? 'Safety first. Then try this' : a.level === 1 ? 'You’re on a strong path. To build on it' : 'A better way to respond'}</h3>${guide('the same moment, answered in a supportive and structured way', 'these are words you can actually use next time, with the research behind each step.')}
-        <blockquote>“${escapeHTML(a.betterResponse)}”</blockquote>
-        <ol>${steps.map(x => `<li><p>${escapeHTML(x.text)}</p>${citeInline(x.theoryId)}</li>`).join('')}</ol></section>
-      <section class="evidence-block answer-box"><h3>5 · Your question, answered</h3>${guide(`your question: <q>${escapeHTML(understanding.question || intake.question)}</q>`, 'this is the direct answer to what you asked.')}<p>${escapeHTML(a.answer)}</p>${citeInline(a.answerTheoryId)}</section>
-      <details class="factor-details references"><summary>Full references (${cited.length})</summary><p class="practice-note">Every citation comes from a checked library; the AI only explains how each applies to you. Quotes appear only where they were checked word for word.</p><ol>${cited.map(id => { const t = getTheory(id); return `<li>${escapeHTML(formatReference(t))} <a href="${escapeHTML(t.url)}" target="_blank" rel="noopener">Link</a></li>`; }).join('')}</ol></details>
+    return `<div class="analysis-heading"><div class="eyebrow">Results · Evidence-based analysis</div><h2>How your response landed</h2><p class="field-hint step-hint">Start with the table, then read the better alternatives. Finish with a practice case to consolidate.</p>
+      ${theoryTag(`Framework: the five MAPS response levels × ${escapeHTML(lens().title)}. Every conclusion is cited below it, and quotations are checked word for word against the source.`, ['maps', 'erikson'])}</div>
+      ${a.safety !== 'none' || a.level === 5 ? SUPPORT + (a.safetyNote ? `<p class="scene-context">${escapeHTML(a.safetyNote)}</p>` : '') : ''}
+      <div class="fb-row fb-child"><div class="ava">🧸</div><div><span class="who">${n} ${stage() === 'infant' ? 'signals' : 'says'}</span><div class="line">${escapeHTML(a.childLine)}</div></div></div>
+      <div class="fb-row fb-you"><div class="ava">You</div><div><span class="who">Your response</span><div class="line">${escapeHTML(choice.text)}</div></div></div>
+      <section class="evidence-block glance"><h3>1 · At a glance <small class="h-note">Developmental indicators</small></h3>${guide(`how your response affected the areas that matter most at this age (${escapeHTML(L.title)})`, 'it shows in one look what went well and what to work on.')}${table}</section>
+      <section class="evidence-block"><h3>2 · What ${n} might be ${stage() === 'infant' ? 'experiencing' : 'thinking'}</h3><p class="perspective">“${escapeHTML(a.perspective)}”</p><p class="practice-note">Imagined, not a prediction.</p></section>
+      <section class="evidence-block"><h3>3 · Your words, line by line</h3>${points.map(point).join('')}</section>
+      <section class="evidence-block better-way"><h3>4 · ${a.level === 1 ? 'A strong response. To build on it' : 'Better ways to respond'} <small class="h-note">Research-backed</small></h3><p class="field-hint">The same moment, answered differently. Each one explains why it works.</p>
+        ${better.map((b, i) => `<div class="better-item"><span class="better-no">${i === 0 ? 'Recommended' : `Option ${i + 1}`}</span><blockquote>${escapeHTML(b.text)}</blockquote>${b.why ? `<p><b>Why it works:</b> ${escapeHTML(b.why)}</p>` : ''}${citeInline(b.theoryId)}</div>`).join('')}</section>
+      ${a.answer ? `<section class="evidence-block answer-box"><h3>5 · Your question, answered</h3><p class="answer-q">${escapeHTML(intake.question)}</p><p>${escapeHTML(a.answer)}</p>${citeInline(a.answerTheoryId)}</section>` : ''}
+      <section class="practice-cta"><h3>Now put it into practice</h3><p>You’ll get a new situation similar to yours. Choose a response, then explain why.</p>${btn('Start a practice case →','c-practice','next-btn')}</section>
+      <details class="factor-details references"><summary>References (${cited.length})</summary><p class="practice-note">Every citation comes from a verified library; the AI only explains how each applies to your situation. Quotations were checked word for word against the source.</p><ol>${cited.map(id => { const t = getTheory(id); return `<li>${escapeHTML(formatReference(t))} <a href="${escapeHTML(t.url)}" target="_blank" rel="noopener">Link</a></li>`; }).join('')}</ol></details>
       ${FOOTER}
-      <div class="analysis-actions">${btn(saved ? 'Saved to journal ✓' : 'Save to journal','c-save','next-btn', saved ? 'disabled' : '')}${btn('Try a different response','c-retry')}${btn('New situation','c-new','text-button')}</div>`;
+      <div class="analysis-actions">${btn(saved ? 'Saved to journal ✓' : 'Save to journal','c-save','retry', saved ? 'disabled' : '')}${btn('New situation','c-new','text-button')}</div>`;
   }
   function errorHTML() {
-    return `<div class="eyebrow">YOUR OWN SITUATION</div><h2>That didn’t work</h2><p class="field-error" role="alert">${escapeHTML(message)}</p><div class="custom-actions">${retryAction ? btn('Try again','c-again','next-btn') : ''}${btn('Edit details','c-edit')}${btn('Back to scenes','library','text-button')}</div>`;
+    return `<div class="eyebrow">Something went wrong</div><h2>That didn’t work. Please try again</h2><p class="field-error" role="alert">${escapeHTML(message)}</p><div class="custom-actions">${retryAction ? btn('Try again','c-again','next-btn') : ''}${btn('Edit details','c-edit')}${btn('Back to scenes','library','text-button')}</div>`;
   }
 
   // ---------- actions ----------
-  async function requestUnderstanding() {
+  async function runAI(loadingPhase, task, done) {
     const my = ++token;
-    understanding = null; analysis = null; choice = null; saved = false;
-    retryAction = requestUnderstanding;
-    go('custom-loading');
+    go(loadingPhase);
     try {
-      tidyQuestion();
-      const result = await withRetry(opts => understandScenario(intake, ctx(), opts));
+      const result = await withRetry(task);
       if (my !== token) return;
-      understanding = result;
-      if (followRound < 1 && result.followUps?.length) go('custom-confirm');
-      else { order = shuffle(); enterChoose(); }
+      done(result);
     } catch (error) {
       if (my !== token) return;
       message = friendly(error); go('custom-error');
     }
   }
-  async function requestAnalysis() {
-    const my = ++token;
-    analysis = null; saved = false;
+  function requestAnalysis() {
+    tidyQuestion();
+    analysis = null; saved = false; practice = null; feedback = null; pastPractice = [];
+    choice = { text: String(intake.parentDid || '').trim(), level: null };
     retryAction = requestAnalysis;
-    if (G.phase !== 'custom-react') go('custom-react');
-    try {
-      const result = await withRetry(opts => analyzeChoice(intake, understanding, choice, ctx(), opts));
-      if (my !== token) return;
+    runAI('custom-loading', opts => analyzeOwnResponse(intake, ctx(), opts), result => {
       analysis = result;
-      if (G.phase === 'custom-react') rerender();
-    } catch (error) {
-      if (my !== token) return;
-      message = friendly(error); go('custom-error');
-    }
+      const lvl = result.level;
+      G.chosen = { style: lvl <= 2 ? 'warm' : 'dis' }; G.pickAt = now();
+      if (onPick) onPick(lvl); else run(['jump', 11.6]);
+      go('custom-analysis');
+    });
   }
-  function enterChoose() {
-    writing = false; G.chosen = null;
-    run(['jump', 11.6]);
-    go('custom-choose');
+  function requestPractice() {
+    practicePick = null; reason = ''; feedback = null;
+    retryAction = requestPractice;
+    runAI('custom-practice-loading', opts => makePractice(intake, analysis, ctx(), pastPractice, opts), result => {
+      practice = result; pastPractice.push(result.situation); order = shuffle();
+      G.chosen = null; run(['jump', 11.6]);
+      go('custom-choose');
+    });
   }
-  function pick(level, text) {
-    if (G.phase !== 'custom-choose') return;
-    choice = { text, level };
-    const animLevel = level || 2;
-    G.chosen = { style: animLevel <= 2 ? 'warm' : 'dis' };
-    G.pickAt = now();
-    if (onPick) onPick(animLevel);
-    else { const time = animLevel <= 2 ? 26.2 : animLevel >= 4 ? 14 : 11.6; run(['jump', time], ['play', time + 1.8]); }
-    go('custom-react');
-    requestAnalysis();
+  function requestFeedback() {
+    retryAction = requestFeedback;
+    runAI('custom-feedback-loading', opts => judgePractice(practice, practicePick, reason, analysis, ctx(), opts), result => {
+      feedback = result;
+      const lvl = practicePick.level;
+      G.chosen = { style: lvl <= 2 ? 'warm' : 'dis' }; G.pickAt = now();
+      if (onPick) onPick(lvl);
+      go('custom-feedback');
+    });
+  }
+  function pick(i) {
+    if (G.phase !== 'custom-choose' || !practice) return;
+    practicePick = { ...practice.options[i] };
+    go('custom-why');
+    setTimeout(() => document.getElementById('cReason')?.focus(), 0);
   }
   function save() {
     if (saved || !analysis) return;
     const style = STYLES[analysis.level - 1];
-    addJournal({ type: 'custom', name: `Your situation: ${understanding.setting || 'a real moment'}`, character: name(), stage: STAGES[stage()].label, lens: lens().title, date: new Date().toLocaleString(), question: understanding.question || intake.question,
-      turns: [{ approach: style.id, styleName: style.name, text: choice.text, prompt: understanding.childLine, lens: getLens(stage()), selfSelected: false, aiEstimated: analysis.estimated,
-        analysis: { why: analysis.why, perspective: analysis.perspective, betterResponse: analysis.betterResponse, steps: (analysis.steps || []).map(x => x.text || x), answer: analysis.answer, sources: analysis.theories.map(x => getTheory(x.id)).filter(Boolean).map(formatReference) } }], plan: '' });
+    addJournal({ type: 'custom', name: `Your situation: ${analysis.setting || 'a real moment'}`, character: name(), stage: STAGES[stage()].label, lens: lens().title, date: new Date().toLocaleString(), question: intake.question || '',
+      turns: [{ approach: style.id, styleName: style.name, text: choice.text, prompt: analysis.childLine, lens: getLens(stage()), selfSelected: false, aiEstimated: true,
+        analysis: { why: analysis.why, perspective: analysis.perspective, betterResponse: analysis.betterResponse, steps: (analysis.betterResponses || []).map(b => `${b.text} (${b.why})`), answer: analysis.answer, sources: analysis.theories.map(x => getTheory(x.id)).filter(Boolean).map(formatReference) } }], plan: '' });
     saved = true; rerender();
   }
 
   return {
-    start() { errors = {}; writing = false; step = 0; followRound = 0; if (isEmpty()) loadPreset(); go('custom-intake'); },
+    start() { errors = {}; step = 0; if (isEmpty()) loadPreset(); go('custom-intake'); },
     isCustom: phase => String(phase).startsWith('custom-'),
-    childLine: () => understanding?.childLine || '',
-    setting: () => understanding?.setting || 'Your own situation',
+    childLine: () => (G.phase === 'custom-choose' ? practice?.childLine : analysis?.childLine) || '',
+    setting: () => (G.phase === 'custom-choose' ? practice?.setting : analysis?.setting) || 'Your own situation',
     html() {
       switch (G.phase) {
         case 'custom-intake': return intakeHTML();
-        case 'custom-loading': return loadingHTML('Reading your situation…');
-        case 'custom-confirm': return confirmHTML();
-        case 'custom-choose': return chooseHTML();
-        case 'custom-react': return reactHTML();
-        case 'custom-analysis': return analysis ? analysisHTML() : reactHTML();
+        case 'custom-loading': case 'custom-practice-loading': case 'custom-feedback-loading': return loadingHTML();
+        case 'custom-analysis': return analysisHTML();
+        case 'custom-choose': return practiceHTML();
+        case 'custom-why': return whyHTML();
+        case 'custom-feedback': return feedbackHTML();
         default: return errorHTML();
       }
     },
     afterRender(phaseChanged) {
-      if (G.phase === 'custom-choose' && writing) document.getElementById('cWrite')?.focus();
       if (G.phase === 'custom-intake' && !phaseChanged) {
         const first = Object.keys(errors)[0];
         if (first) document.getElementById(`cf-${first}`)?.focus();
@@ -283,7 +307,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
         else intake[f] = cur.trim() ? `${cur.trim().replace(/[.,]$/, '')}, ${c.toLowerCase()}` : c;
         presetStage = null; delete errors[f]; saveDraft(); rerender(); return true;
       }
-      if (target.dataset.cchoice !== undefined) { const i = Number(target.dataset.cchoice); pick(understanding.options[i].level, understanding.options[i].text); return true; }
+      if (target.dataset.cchoice !== undefined) { pick(Number(target.dataset.cchoice)); return true; }
       switch (target.dataset.action) {
         case 'c-next': case 'c-submit': {
           if (target.dataset.action === 'c-submit') tidyQuestion();
@@ -295,41 +319,32 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
             rerender(); return true;
           }
           if (target.dataset.action === 'c-next') { step++; G.phase = 'custom-intake'; rerender(); focusFirst(); }
-          else { followRound = 0; requestUnderstanding(); }
+          else requestAnalysis();
           return true;
         }
-        case 'c-quick': { tidyQuestion(); const result = validateIntake(intake); errors = result.errors; if (result.ok) { followRound = 0; requestUnderstanding(); } else { step = STEPS.findIndex(S => S.fields.some(f => errors[f.id])); rerender(); } return true; }
+        case 'c-quick': { tidyQuestion(); const result = validateIntake(intake); errors = result.errors; if (result.ok) requestAnalysis(); else { step = STEPS.findIndex(S => S.fields.some(f => errors[f.id])); rerender(); } return true; }
         case 'c-back': errors = {}; step = Math.max(0, step - 1); rerender(); focusFirst(); return true;
-        case 'c-followup': {
-          const answers = (understanding.followUps || []).map((f, i) => ({ ...f, answer: document.getElementById(`fu-${i}`)?.value.trim() || '' })).filter(x => x.answer);
-          followRound++;
-          if (!answers.length) { order = shuffle(); enterChoose(); return true; }
-          intake = applyFollowUps(intake, answers); presetStage = null; saveDraft(); requestUnderstanding();
-          return true;
-        }
-        case 'c-cancel': token++; go('custom-intake'); return true;
-        case 'c-edit': token++; errors = {}; step = 0; followRound = 0; go('custom-intake'); return true;
-        case 'c-confirm': order = shuffle(); enterChoose(); return true;
-        case 'c-write': writing = true; rerender(); return true;
-        case 'c-write-cancel': writing = false; rerender(); return true;
-        case 'c-write-send': { const text = document.getElementById('cWrite').value.trim(); if (text) { writing = false; pick(null, text); } else document.getElementById('cWrite').focus(); return true; }
-        case 'c-show-analysis': go('custom-analysis'); return true;
-        case 'c-retry': token++; analysis = null; order = shuffle(); enterChoose(); return true;
+        case 'c-cancel': token++; go(analysis && G.phase !== 'custom-loading' ? 'custom-analysis' : 'custom-intake'); return true;
+        case 'c-edit': token++; errors = {}; step = 0; go('custom-intake'); return true;
+        case 'c-practice': requestPractice(); return true;
+        case 'c-repick': reason = document.getElementById('cReason')?.value || reason; go('custom-choose'); return true;
+        case 'c-submit-why': { reason = document.getElementById('cReason')?.value.trim() || ''; if (reason.length < 4) { const el = document.getElementById('cReason'); el?.focus(); if (el && !el.nextElementSibling?.classList.contains('field-error')) el.insertAdjacentHTML('afterend', '<p class="field-error">Please write a sentence or two, even a short one.</p>'); return true; } requestFeedback(); return true; }
+        case 'c-back-analysis': go('custom-analysis'); return true;
         case 'c-save': save(); return true;
         case 'c-clear': intake = {}; presetStage = null; errors = {}; saveDraft(); rerender(); return true;
         case 'c-preset': loadPreset(); errors = {}; rerender(); return true;
-        case 'c-new': token++; intake = {}; presetStage = null; step = 0; followRound = 0; saveDraft(); understanding = null; analysis = null; errors = {}; go('custom-intake'); return true;
+        case 'c-new': token++; intake = {}; presetStage = null; step = 0; saveDraft(); analysis = null; practice = null; feedback = null; errors = {}; go('custom-intake'); return true;
         case 'c-again': retryAction?.(); return true;
       }
       return false;
     },
     chooseByKey(position) {
-      if (G.phase !== 'custom-choose' || writing || !understanding) return;
+      if (G.phase !== 'custom-choose' || !practice) return;
       const i = order[position];
-      if (i !== undefined) pick(understanding.options[i].level, understanding.options[i].text);
+      if (i !== undefined) pick(i);
     },
-    writing: () => writing,
+    writing: () => false,
     // Response level (1-5) driving the 3D child's reaction; null before a choice.
-    chosenLevel: () => (['custom-react','custom-analysis'].includes(G.phase) ? (analysis?.level ?? choice?.level ?? null) : null),
+    chosenLevel: () => (G.phase === 'custom-analysis' ? analysis?.level ?? null : G.phase === 'custom-feedback' ? practicePick?.level ?? null : null),
   };
 }

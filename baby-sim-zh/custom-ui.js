@@ -6,7 +6,8 @@
 //    on whether the reasoning used what they just learned.
 import { STAGES, STYLES, LENSES, getLens } from './parenting-model.js';
 import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js';
-import { getTheory, formatReference } from './theory-library.js';
+import { getTheory, formatReference, THEORY_IDS } from './theory-library.js';
+import { theoryTag } from './evidence.js';
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DRAFT_KEY = 'baby-sim-custom-draft-zh';
@@ -23,15 +24,15 @@ export const PRESETS = {
 };
 // Three short screens: the situation, what happened, and how the parent actually responded.
 const STEPS = [
-  { w:'基本情况', title:'当时是什么情况？', hint:'点选符合的选项，没有合适的再自己写。', fields:[
+  { w:'基本情况', tag:['情境会影响孩子的表现：同样的行为，在不同年龄、不同场合，意义可能完全不同。', ['erikson']], title:'当时是什么情况？', hint:'点选符合的选项，没有合适的再自己写。', fields:[
     { id:'where', label:'在哪里？', line:true, placeholder:'或者写下地点', chips:['在家','超市','车上','接孩子放学','餐厅','游乐场'] },
     { id:'when', label:'什么时候？', line:true, placeholder:'或者写下时间', chips:['早上出门前','放学后','晚饭时','睡前','累了','饿了','赶时间'] },
     { id:'who', label:'还有谁在场？', line:true, placeholder:'或者写下是谁', chips:['就我们俩','兄弟姐妹','另一半','爷爷奶奶','旁边有陌生人'] }] },
-  { w:'发生了什么', title:'孩子当时怎么了？', hint:'按顺序写，写到孩子最后那句话或那个动作为止。你怎么回应的，下一步再写。', fields:[
+  { w:'发生了什么', tag:['先如实描述孩子的言行，再推测感受：这是“情绪辅导”的第一步，也能让分析更客观。', ['gottman']], title:'孩子当时怎么了？', hint:'按顺序写，写到孩子最后那句话或那个动作为止。你怎么回应的，下一步再写。', fields:[
     { id:'what', label:'经过（最好写下原话）', big:true, placeholder:'比如：我说“今天不买”，把糖放回去。她一下躺在地上尖叫“我的！我就要！”' },
     { id:'whyChild', label:'{name}当时可能……（可选）', chipsOnly:true, chips:['累了','饿了','受挫了','想自己做主','不好意思','害怕','想要关注'] },
     { id:'whyParent', label:'你当时……（可选）', chipsOnly:true, chips:['压力大','尴尬','生气','担心','赶时间','累坏了'] }] },
-  { w:'你的回应', title:'你当时是怎么回应的？', hint:'照实写你说的话、做的事。这里不打分，分析就针对这一句。', fields:[
+  { w:'你的回应', tag:['你的回应会按 MAPS 多维养育量表的五个层级分析，并对照这个年龄的发展任务。', ['maps', 'erikson']], title:'你当时是怎么回应的？', hint:'照实写你说的话、做的事。这里不打分，分析就针对这一句。', fields:[
     { id:'parentDid', label:'你说了什么、做了什么', placeholder:'比如：我说“快起来！别人都在看你呢。”' },
     { id:'question', label:'你最想知道什么？（可选）', placeholder:'比如：怎么说她才会平静下来？', set:true, chips:['那一刻我具体该说什么？','怎么坚持规矩，又不让孩子崩溃？','我自己火上来时怎么冷静？','事后怎么修复关系？'] }] },
 ];
@@ -112,12 +113,13 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
       <h2>${escapeHTML(named(S.title))}</h2>${S.hint ? `<p class="field-hint step-hint">${escapeHTML(named(S.hint))}</p>` : ''}
       ${preset}${identity}${S.fields.map(fieldHTML).join('')}
       ${step === 1 ? `<div id="nudgeBox">${nudgeHTML()}</div>` : ''}
+      ${S.tag ? theoryTag(S.tag[0], S.tag[1]) : ''}
       <div class="step-nav">${step ? btn('← 上一步','c-back') : btn('取消','library')}${btn(last ? '开始练习 →' : '下一步 →', last ? 'c-submit' : 'c-next', 'next-btn')}</div>${step === 0 ? FOOTER : ''}`;
   }
   const LOADING = {
-    'custom-loading': ['正在分析你的回应……', 'AI 在对照育儿研究，看你的回应对孩子有什么影响，再给出更好的说法。大约 10 秒。'],
-    'custom-practice-loading': ['正在出一道练习题……', '会是一个和你的情况相似、但不一样的场景。'],
-    'custom-feedback-loading': ['正在看你的答案……', 'AI 会看你选的回应，也看你写的理由。'],
+    'custom-loading': ['正在分析你的回应……', `正在对照 ${THEORY_IDS.length} 篇核对过的研究文献，评估你的回应对孩子发展的影响，并给出更好的说法。大约 10–20 秒。`],
+    'custom-practice-loading': ['正在出一道练习题……', '会是一个和你的情况相似、但不一样的场景：在新情境里练习，才能真正掌握。'],
+    'custom-feedback-loading': ['正在看你的答案……', '会分别评估你选的回应和你写的理由，看是否用上了刚学到的原则。'],
   };
   function loadingHTML() {
     const [title, text] = LOADING[G.phase] || LOADING['custom-loading'];
@@ -130,7 +132,8 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
       <p class="field-hint step-hint">读一下情况，选一个你觉得最好的回应。下一步要写为什么。</p>
       <p class="scene-summary">${escapeHTML(pr.situation)}</p>
       <blockquote class="custom-line"><small>${escapeHTML(name())}${stage() === 'infant' ? '的信号' : '说'}</small>${escapeHTML(pr.childLine)}</blockquote>
-      ${order.map((i, pos) => `<button class="opt dialogue-choice" data-cchoice="${i}"><b>${String.fromCharCode(65 + pos)}</b><span>${escapeHTML(pr.options[i].text)}</span></button>`).join('')}`;
+      ${order.map((i, pos) => `<button class="opt dialogue-choice" data-cchoice="${i}"><b>${String.fromCharCode(65 + pos)}</b><span>${escapeHTML(pr.options[i].text)}</span></button>`).join('')}
+      ${theoryTag('在新情境中练习并获得即时反馈，能增强家长的自我效能感：相信自己下次也做得到。', ['bandura'])}`;
   }
   // Practice, step 2: say why.
   function whyHTML() {
@@ -138,7 +141,8 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
       <p class="field-hint step-hint">用一两句话说说理由。想想刚才学到的：孩子需要什么？这句话能帮到她什么？</p>
       <div class="confirm-line"><div class="confirm-head"><small>你选的回应</small>${btn('重新选','c-repick','text-button')}</div><p>${escapeHTML(practicePick.text)}</p></div>
       <label for="cReason" class="field-label">我的理由</label><textarea id="cReason" rows="4" maxlength="500" placeholder="比如：先说出她的感受，她才听得进规矩。">${escapeHTML(reason)}</textarea>
-      <div class="step-nav">${btn('← 返回','c-repick')}${btn('提交，看反馈 →','c-submit-why','next-btn')}</div>`;
+      <div class="step-nav">${btn('← 返回','c-repick')}${btn('提交，看反馈 →','c-submit-why','next-btn')}</div>
+      ${theoryTag('把想法用语言说出来，能帮助把刚学到的做法内化成自己的原则，下次遇到新情况也能用上。', ['vygotsky'])}`;
   }
   // Practice result: feedback on the choice and on the reasoning.
   function feedbackHTML() {
@@ -186,14 +190,15 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
       const why = factor ? `它说明“${escapeHTML(factor.name)}”为什么是“${escapeHTML(row ? (DIRECTION[row.f.direction] || DIRECTION.mixed).label : DIRECTION.mixed.label)}”。这一项看的是：${escapeHTML(lower(factor.focus))}。` : `${n}此刻可能会这样理解你的话。`;
       return `<div class="evidence-point">${guide(refers, why)}<p>${escapeHTML(pt.text)}</p>${citeInline(pt.theoryId)}</div>`;
     };
-    return `<div class="analysis-heading"><div class="eyebrow">结果 · 分析你的回应</div><h2>你的回应怎么样</h2><p class="field-hint step-hint">先看表格，再看更好的说法。最后做一道练习题巩固一下。</p></div>
+    return `<div class="analysis-heading"><div class="eyebrow">结果 · 分析你的回应</div><h2>你的回应怎么样</h2><p class="field-hint step-hint">先看表格，再看更好的说法。最后做一道练习题巩固一下。</p>
+      ${theoryTag(`分析框架：MAPS 五级回应 × ${escapeHTML(lens().title)}。每条结论下方都标注了出处，引文逐字核对过原文。`, ['maps', 'erikson'])}</div>
       ${a.safety !== 'none' || a.level === 5 ? SUPPORT + (a.safetyNote ? `<p class="scene-context">${escapeHTML(a.safetyNote)}</p>` : '') : ''}
       <div class="fb-row fb-child"><div class="ava">🧸</div><div><span class="who">${n}${stage() === 'infant' ? '的信号' : '说'}</span><div class="line">${escapeHTML(a.childLine)}</div></div></div>
       <div class="fb-row fb-you"><div class="ava">你</div><div><span class="who">你当时的回应</span><div class="line">${escapeHTML(choice.text)}</div></div></div>
-      <section class="evidence-block glance"><h3>1 · 一眼看懂</h3>${guide(`你的回应对这个年龄最要紧的几个方面有什么影响（${escapeHTML(L.title)}）`, '一眼看出哪里做得好、哪里能改。')}${table}</section>
+      <section class="evidence-block glance"><h3>1 · 一眼看懂 <small class="h-note">发展指标</small></h3>${guide(`你的回应对这个年龄最要紧的几个方面有什么影响（${escapeHTML(L.title)}）`, '一眼看出哪里做得好、哪里能改。')}${table}</section>
       <section class="evidence-block"><h3>2 · ${n}心里可能${stage() === 'infant' ? '是什么感受' : '在想什么'}</h3><p class="perspective">“${escapeHTML(a.perspective)}”</p><p class="practice-note">这是想象，不是预测。</p></section>
       <section class="evidence-block"><h3>3 · 逐句看你的话</h3>${points.map(point).join('')}</section>
-      <section class="evidence-block better-way"><h3>4 · ${a.level === 1 ? '做得很好，还可以这样说' : '更好的说法'}</h3><p class="field-hint">同一个时刻，可以这样回应。每一种都写了为什么有用。</p>
+      <section class="evidence-block better-way"><h3>4 · ${a.level === 1 ? '做得很好，还可以这样说' : '更好的说法'} <small class="h-note">有研究支持</small></h3><p class="field-hint">同一个时刻，可以这样回应。每一种都写了为什么有用。</p>
         ${better.map((b, i) => `<div class="better-item"><span class="better-no">${i === 0 ? '最推荐' : `说法 ${i + 1}`}</span><blockquote>${escapeHTML(b.text)}</blockquote>${b.why ? `<p><b>为什么有用：</b>${escapeHTML(b.why)}</p>` : ''}${citeInline(b.theoryId)}</div>`).join('')}</section>
       ${a.answer ? `<section class="evidence-block answer-box"><h3>5 · 回答你的问题</h3><p class="answer-q">${escapeHTML(intake.question)}</p><p>${escapeHTML(a.answer)}</p>${citeInline(a.answerTheoryId)}</section>` : ''}
       <section class="practice-cta"><h3>学完了，来练一题</h3><p>我们会出一个和你相似的新场景。你选一个回应，再说说为什么。</p>${btn('做一道练习题 →','c-practice','next-btn')}</section>

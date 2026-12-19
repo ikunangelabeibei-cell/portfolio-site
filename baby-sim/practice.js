@@ -2,6 +2,8 @@ import { STAGES, STYLES, LENSES, SCENARIOS, SOURCES, getLens, getVariant, checkp
 import { SCENE_INFO, STAGE_INFO } from './scene-content.js';
 export { STAGES, SCENARIOS } from './parenting-model.js';
 import { createCustomMode } from './custom-ui.js';
+import { theoryTag, FRAMEWORKS } from './evidence.js';
+import { THEORY_IDS } from './theory-library.js';
 
 const escapeHTML = value => String(value).replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
 const stageNote = 'The five age stages follow Erikson’s first five psychosocial tasks. Age boundaries are approximate, not developmental deadlines.';
@@ -16,10 +18,18 @@ const MOOD_STEP = { level1:20, level2:10, level3:-8, level4:-18, level5:-26 };
 const MOODS = [[20,'very upset'],[40,'upset'],[60,'unsure'],[80,'settling'],[101,'calm']];
 const moodWord = value => MOODS.find(([max]) => value < max)[1];
 const hearts = value => Math.max(0, Math.min(5, Math.round(value / 20)));
-const TIPS = [
-  'Pick what you would really say. There are no scores.',
-  'You can always go back and try another response.',
-];
+const TIPS = []; // No pop-up tips: each screen now says what to do in one line.
+// One plain sentence per response type, shown on the result screen.
+const LEVEL_SHORT = {
+  level1: 'Warmly acknowledges the feeling, explains the limit, and offers a next step. This is the strongest pattern.',
+  level2: 'Kind in tone, but with less explanation or guidance.',
+  level3: 'A limit that was already set gives way under the child’s distress.',
+  level4: 'Uses blame, shouting, or pressure to get compliance.',
+  level5: 'Threatens physical punishment, which carries a risk of harm. Safety comes first.',
+};
+const DIR_WORD = { supported: ['↑', 'Supported', 'good'], mixed: ['→', 'Mixed', 'mixed'], strained: ['↓', 'Strained', 'bad'], safety: ['⚠', 'Safety concern', 'bad'] };
+// Every in-scene screen starts with the same header: which step, what it is, what to do.
+const stepHead = (n, title, hint, extra = '') => `<div class="step-head"><span class="step-no">Step ${n} of 4${extra}</span><h2>${title}</h2>${hint ? `<p class="step-hint">${hint}</p>` : ''}</div>`;
 // Small line icons drawn inline so the interface needs no icon font.
 const svg = (body, label = '') => `<svg viewBox="0 0 24 24" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${body}</svg>`;
 const ICON = {
@@ -126,7 +136,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     getName: () => name, setName: value => { name = value; },
     addJournal: entry => { journal.push(entry); journal = journal.slice(-30); save(); },
     rerender: () => render(), now: () => clock.now(), onPick: level => { sound.cue(`level${level}`); run(['jump', 11.6]); } });
-  const customEntry = '<button class="custom-entry" data-action="custom-start"><span aria-hidden="true">✍️</span><span><b>Your own situation</b><small>Describe a real moment you found hard and practise it with research-based feedback</small></span><span class="scene-arrow" aria-hidden="true">›</span></button>';
+  const customEntry = '<button class="custom-entry" data-action="custom-start"><span aria-hidden="true">✍️</span><span><b>Your own situation</b><small>Describe a real moment you found hard and get research-based feedback</small></span><span class="scene-arrow" aria-hidden="true">›</span></button>';
   const button = (text, action, css = 'opt') => `<button class="${css}" data-action="${action}">${text}</button>`;
   const named = text => String(text).replaceAll('Mia', name);
   const firstSentence = text => String(text).split(/(?<=[.!?])\s/)[0];
@@ -233,19 +243,25 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   const pill = style => style ? `<span class="stylepill" style="--pill:${style.color}">${style.name}</span>` : '<span class="stylepill" style="--pill:#8b7d83">Not classified</span>';
   function areaChips(styleId, turn = moment()) {
     return lens().factors.filter(f => turn.focus.includes(f.id)).map(f => {
-      const d = checkpointDirection(styleId, f.id, true).label;
-      const kind = d === 'Supported' ? 'good' : d === 'Mixed' ? 'mixed' : 'bad';
-      return `<span class="chip ${kind}" title="${escapeHTML(f.focus)}">${kind === 'good' ? '↑' : kind === 'mixed' ? '↔' : '↓'} ${escapeHTML(f.name)}</span>`;
+      const [arrow, word, kind] = DIR_WORD[checkpointDirection(styleId, f.id, true).kind] || DIR_WORD.mixed;
+      return `<li class="area ${kind}"><b>${escapeHTML(f.name)}</b><span>${arrow} ${word}</span></li>`;
     }).join('');
   }
+  const tipFor = (styleId, lens, turn) => {
+    // English repair suggestions carry no generic example, so the scene's own level-1 line is the example.
+    const base = String(repairSuggestion(styleId, lens)).split(/\s(?:For example|e\.g\.)[,:]?\s/i)[0].trim();
+    const best = turn?.choices?.[0];
+    return `${escapeHTML(base)}${styleId !== 'level1' && best ? `<span class="tip-example">Try saying: “${escapeHTML(named(best).replace(/^[“"]+|[”"]+$/g, ''))}”</span>` : ''}`;
+  };
+  const areaList = (styleId, turn) => `<ul class="area-list">${areaChips(styleId, turn)}</ul>`;
   function compareView() {
     const mine = active()?.approach;
-    return `<div class="sheet-head"><button class="icon-btn ghost" data-action="compare-close" aria-label="Back to my result">${ICON.back}</button><h2>Five ways to answer</h2></div>
+    return `<div class="sheet-head"><button class="icon-btn ghost" data-action="compare-close" aria-label="Back to my result">${ICON.back}</button><h2>Five responses, five outcomes</h2></div><p class="step-hint">The same moment, said five ways. See how ${escapeHTML(name)} might react to each.</p>
       <div class="compare-row">${STYLES.map((style, k) => `<article class="compare-card ${style.id === mine ? 'mine' : ''}">${pill(style)}${style.id === mine ? '<small class="mine-tag">You chose this</small>' : ''}
         <p class="compare-said">${escapeHTML(choices()[k])}</p>
         ${replyFor(round, style.id) ? `<p class="compare-reply">${escapeHTML(replyFor(round, style.id))}</p>` : ''}
         ${heartRow(Math.max(0, Math.min(100, moodAfter(round) + MOOD_STEP[style.id])), 'small')}</article>`).join('')}</div>
-      <div class="sheet-actions">${button('Back to my result','compare-close','next-btn')}${button('Try another answer','retry','retry')}</div>`;
+      <div class="sheet-actions">${button('Back to my result','compare-close','next-btn')}${button('Try another response','retry','retry')}</div>`;
   }
   function analysis() {
     if (comparing) return compareView();
@@ -253,14 +269,16 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     const last = round === turnLimit - 1;
     const canExtend = last && turnLimit === 3 && (info()?.extraTurns?.length || 0) > 0;
     const before = moodAfter(round), after = moodAfter(round + 1);
-    return `<div class="sheet-head">${pill(style)}${delta(before, after)}</div>
-      <h2 class="feel-quote">“${imaginedPerspective(style?.id, lensId())}”</h2>
-      <p class="feel-note">How ${escapeHTML(name)} might feel${stage === 'infant' ? ', imagined' : ''}</p>
-      <div class="chips">${areaChips(style?.id)}</div>
-      <p class="next-step"><b>${style?.id === 'level5' ? 'Safety first' : 'Try'}</b> ${repairSuggestion(style?.id,lensId())}</p>
-      <div class="sheet-actions">${button(last ? 'Finish scene' : 'Next','next','next-btn')}${button('Try another answer','retry','retry')}</div>
-      <div class="sheet-links">${button('Compare all five','compare','text-button')}${canExtend ? button('Keep going (2 more)','extend','text-button') : ''}</div>
-      <details class="more"><summary>Why?</summary><p>${responseExplanation(style?.id,lensId()).replaceAll('Mia',escapeHTML(name))}</p><p class="fine">${lens().title}. Areas are reflection prompts, not measurements. <a href="${SOURCES[lens().source].url}" target="_blank" rel="noopener">Research</a></p></details>`;
+    const n = escapeHTML(name);
+    return `${stepHead(4, 'Evidence-based analysis', 'What type of response this was, how it affects development, and what to try next time.', ` · Round ${round + 1}`)}
+      ${theoryTag(`Framework: the five MAPS response levels × developmental indicators for ${escapeHTML(lens().title)}.`, ['maps', 'erikson'])}
+      <section class="result-block"><h3>Response type <small class="h-note">MAPS framework</small></h3><div class="type-row">${pill(style)}${delta(before, after)}</div>${style ? `<p>${LEVEL_SHORT[style.id]}</p>` : '<p>Your own words, not classified.</p>'}</section>
+      <section class="result-block"><h3>What ${n} might be ${stage === 'infant' ? 'feeling' : 'thinking'}</h3><p class="feel-box">“${imaginedPerspective(style?.id, lensId())}”</p><p class="fine">An imagined perspective, not a prediction.</p></section>
+      <section class="result-block"><h3>Effect on ${n}’s development <small class="h-note">${escapeHTML(lens().title)}</small></h3>${areaList(style?.id)}</section>
+      <section class="result-block tip-block"><h3>${style?.id === 'level5' ? 'Safety first' : 'Next time, try this'}</h3><p>${tipFor(style?.id, lensId(), moment())}</p></section>
+      <details class="more"><summary>Why does this matter?</summary><p>${responseExplanation(style?.id,lensId()).replaceAll('Mia',n)}</p><p class="fine">Basis: ${lens().title}. Areas are reflection prompts, not measurements. <a href="${SOURCES[lens().source].url}" target="_blank" rel="noopener">Read the original research</a></p></details>
+      <div class="sheet-actions">${button(last ? 'Finish scene' : 'Next round →','next','next-btn')}${button('Try another response','retry','retry')}</div>
+      <div class="sheet-links">${button('Compare all five','compare','text-button')}${canExtend ? button('Keep going (2 more)','extend','text-button') : ''}</div>`;
   }
   function moodLine() {
     const points = [startMood(), ...history.map((_, i) => moodAfter(i + 1))];
@@ -280,10 +298,10 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
         <p class="ex-you"><span>You</span>${escapeHTML(h.text)}</p>
         ${h.reply ? `<p class="ex-child"><span>${escapeHTML(name)}</span>${escapeHTML(h.reply)}</p>` : ''}
         <p class="ex-feel">“${escapeHTML(h.analysis?.perspective || imaginedPerspective(h.approach, h.lens))}”</p>
-        ${turn ? `<div class="chips">${areaChips(h.approach, turn)}</div>` : ''}
-        <p class="next-step"><b>${h.approach === 'level5' ? 'Safety first' : 'Try'}</b> ${repairSuggestion(h.approach, h.lens)}</p></article>`;
+        ${turn ? areaList(h.approach, turn) : ''}
+        <p class="next-step"><b>${h.approach === 'level5' ? 'Safety first' : 'Next time'}</b> ${tipFor(h.approach, h.lens, turn)}</p></article>`;
     }).join('');
-    return `<div class="result-top"><p class="kicker">${escapeHTML(variant().name)}</p><h2>Scene complete</h2>${heartRow(mood(), 'big')}<p class="feel-note">${escapeHTML(name)} ended up feeling ${moodWord(mood())}</p>${moodLine()}</div>
+    return `<div class="result-top"><p class="kicker">${escapeHTML(variant().name)}</p><h2>Scene complete</h2><p class="step-hint">Here is a review of this practice session.</p>${heartRow(mood(), 'big')}<p class="feel-note">${escapeHTML(name)} ended up feeling ${moodWord(mood())}</p>${moodLine()}</div>
       ${worst && !['level1','level2'].includes(worst.approach) ? `<p class="next-step"><b>Try next time</b> ${repairSuggestion(worst.approach, worst.lens)}</p>` : ''}
       <div class="sheet-actions">${other ? `<button class="next-btn" data-scenario="${other.id}">Next scene: ${escapeHTML(getVariant(other, stage, name).name)}</button>` : button('All scenes','library','next-btn')}${button('Replay this scene','replay','retry')}</div>
       <h3>Each exchange</h3>${cards}
@@ -307,38 +325,46 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     panel.hidden = !inApp;
     if (custom.isCustom(G.phase)) panel.innerHTML = custom.html();
     if (G.phase === 'welcome') panel.innerHTML = `
+      <p class="cred"><span class="cred-rule" aria-hidden="true"></span><span>Harvard Graduate School of Education<small>Evidence-based parenting research project</small></span></p>
       <h1 class="logo">Baby Sim</h1>
-      <p class="tagline">Practise real moments with a virtual baby or toddler.</p>
-      <div class="name-row"><label for="characterName">Child’s name</label><input id="characterName" maxlength="24" value="${escapeHTML(name)}" autocomplete="off"></div>
-      <button class="retry step-btn" data-action="design"><i>1</i>Customize your baby</button>
-      <button class="retry step-btn" data-action="library"><i>2</i>Choose a scene</button>
-      <button class="next-btn big step-btn" data-scenario="${RECOMMENDED.id}" data-stage="${RECOMMENDED.stage}"><i>3</i>Play</button>
-      ${customEntry}
-      <p class="fine">About 2 minutes a scene. No scores. Nothing leaves your browser. ${button('About the research','research','text-button inline')}</p>`;
+      <p class="tagline">Grounded in developmental psychology and education research: rehearse the hard parenting moments in a safe simulation, before they happen.</p>
+      <div class="stats" role="list"><div role="listitem"><b>${THEORY_IDS.length}</b><span>verified studies<br>and guidelines</span></div><div role="listitem"><b>5</b><span>developmental stages<br>ages 0–18</span></div><div role="listitem"><b>5-level</b><span>MAPS<br>response framework</span></div></div>
+      <button class="mode-card primary" data-action="library"><b>Practice everyday scenes</b><small>5 common scenes · about 2 minutes each · instant feedback</small><span aria-hidden="true">›</span></button>
+      <button class="mode-card" data-action="custom-start"><b>Analyze my own situation</b><small>Describe a real moment and get a research-backed analysis and practice</small><span aria-hidden="true">›</span></button>
+      <div class="frameworks"><p>Theoretical foundations</p><ul>${FRAMEWORKS.map(f => `<li>${f.name}<i>${f.who}</i></li>`).join('')}</ul></div>
+      <p class="fine">No scores. Everything stays in your browser. ${button('See all the research','research','text-button inline')} · ${button('Customize your baby','design','text-button inline')}<br>An independent student project at the Harvard Graduate School of Education; not an official Harvard University product. For learning only — not a substitute for professional advice.</p>`;
     if (G.phase === 'library') panel.innerHTML = `
-      <h2>Choose a scene</h2>
-      <div class="age-toggle" role="tablist" aria-label="Age">${AGES.map(id => { const s = stageInfo(id); return `<button role="tab" aria-selected="${id === stage}" data-age="${id}"><b>${escapeHTML(s.short)}</b><small>${escapeHTML(s.ages)} yrs</small></button>`; }).join('')}</div>
-      ${customEntry}
+      <h2>Choose a scene</h2><p class="step-hint">Pick your child’s age, then tap a scene to begin.</p>
+      <p class="field-label">How old is your child?</p>
+      <div class="age-toggle" role="tablist" aria-label="Child’s age">${AGES.map(id => { const s = stageInfo(id); return `<button role="tab" aria-selected="${id === stage}" data-age="${id}"><b>${escapeHTML(s.short)}</b><small>${escapeHTML(s.ages)} yrs</small></button>`; }).join('')}</div>
+      <p class="field-label">Scenes</p>
       <div class="scene-grid">${sceneTiles()}</div>
+      ${theoryTag('Scenes are built around developmental stages: each stage has its own core task, and the same response can land differently at different ages.', ['erikson'])}
       <div class="name-row"><label for="characterName">Child’s name</label><input id="characterName" maxlength="24" value="${escapeHTML(name)}" autocomplete="off">${button('Change look','design','text-button')}</div>`;
     if (G.phase === 'intro') panel.innerHTML = `
-      ${button('What do you do?','skip','next-btn big ready')}
-      ${info() ? `<details class="more"><summary>What’s going on?</summary><p>${escapeHTML(named(info().summary))}</p><p><b>${escapeHTML(name)} might need:</b> ${escapeHTML(named(info().need))}</p></details>` : ''}`;
+      ${stepHead(1, 'See what’s happening', 'Read the situation. When you’re ready, tap the button below.')}
+      ${info() ? `<p class="scene-summary">${escapeHTML(named(info().summary))}</p><p class="need-line"><b>💡 What ${escapeHTML(name)} may need</b> ${escapeHTML(named(info().need))}</p>` : ''}
+      ${theoryTag(`Developmental lens: ${escapeHTML(lens().title)}, the core task of the ${escapeHTML(stageInfo(stage).short.toLowerCase())} stage (ages ${escapeHTML(stageInfo(stage).ages)}).`, ['erikson'])}
+      ${button('I’m ready: choose a response →','skip','next-btn big ready')}`;
     if (G.phase === 'choose') panel.innerHTML = `
+      ${stepHead(2, 'How would you respond?', 'Pick the one closest to what you would really do. There is no single right answer.', turnLimit > 1 ? ` · Round ${round + 1}` : '')}
       <p class="child-line"><span>${escapeHTML(name)}</span>${escapeHTML(speech())}</p>
-      ${tipIndex < TIPS.length ? `<p class="tip">${TIPS[tipIndex]} ${button('OK','tip-next','text-button inline')}</p>` : ''}
       <div class="choices">${order.map((index,position) => `<button class="choice" data-choice="${index}"><b>${String.fromCharCode(65+position)}</b><span>${escapeHTML(choices()[index])}</span></button>`).join('')}</div>
-      <div class="tray-links">${info() ? `<details class="hint"><summary>Hint</summary><p>${escapeHTML(named(info().need))}</p></details>` : ''}${button('Say something else','custom','text-button')}</div>`;
+      <div class="tray-links">${button('None of these? Write your own','custom','text-button')}</div>
+      ${theoryTag('The five options map to five levels based on the MAPS parenting scale, from warm and structured to potentially harmful.', ['maps', 'baumrind'])}`;
     if (G.phase === 'react') {
       const entry = active();
-      panel.innerHTML = `<p class="you-line"><span>You</span>${escapeHTML(entry.text)}</p>
+      panel.innerHTML = `${stepHead(3, `${escapeHTML(name)}’s reaction`, `See how ${escapeHTML(name)} responds to what you said.`, ` · Round ${round + 1}`)}
+        <p class="you-line"><span>You</span>${escapeHTML(entry.text)}</p>
         ${entry.reply ? `<p class="child-line reply"><span>${escapeHTML(name)}</span>${escapeHTML(entry.reply)}</p>` : ''}
-        <div class="react-row">${delta(moodAfter(round), mood())}${button('How did that feel?','analyze','next-btn')}</div>`;
+        <p class="mood-row">${escapeHTML(name)}’s mood ${delta(moodAfter(round), mood())}</p>
+        ${theoryTag('Reactions are based on parent–child interaction research: each adult response immediately shapes the child’s emotions and next behavior.', stage === 'infant' ? ['tronick', 'bowlby-ainsworth'] : ['tronick', 'patterson'])}
+        ${button('See the analysis →','analyze','next-btn')}`;
     }
     if (G.phase === 'analysis') panel.innerHTML = analysis();
     if (G.phase === 'summary') panel.innerHTML = summary();
     if (G.phase === 'journal') panel.innerHTML = `<h2>Your journal</h2>${journal.length ? journal.slice().reverse().map(j => `<article class="ex-card"><header><b>${escapeHTML(j.name)}</b><small>${escapeHTML(j.date)}</small></header>${j.question ? `<p class="fine">Question: ${escapeHTML(j.question)}</p>` : ''}${j.turns.map(h => `<p class="ex-you"><span>${escapeHTML(styleName(h))}${h.aiEstimated ? ' · AI estimate' : ''}</span>${escapeHTML(h.text)}</p>${h.analysis?.betterResponse ? `<p class="fine">Better way: ${escapeHTML(h.analysis.betterResponse)}</p>` : ''}`).join('')}</article>`).join('') : '<p>Finish a scene and it shows up here. It stays in this browser.</p>'}<div class="sheet-actions">${button('All scenes','library','next-btn')}${journal.length ? button('Download','download','retry') : ''}</div>`;
-    if (G.phase === 'research') panel.innerHTML = `<h2>What this is based on</h2><p>${stageNote}</p><p>The five response types come from a MAPS-based workbook. MAPS measures seven parenting practices; the five levels used here are an interpretation, not a clinical type. Baby and toddler examples adapt it for younger ages.</p><p>The hearts, reactions, and areas are written for reflection. They aren’t a test or a measurement.</p><ul class="source-list">${SOURCES.map(s => `<li><a href="${s.url}" target="_blank" rel="noopener">${s.title}</a></li>`).join('')}</ul><p><a href="research/parenting-development-review.md" target="_blank">Full article review</a></p><div class="sheet-actions">${G.chosen && history[round] ? button('Back to the scene','back-analysis','next-btn') : button('All scenes','library','next-btn')}</div>`;
+    if (G.phase === 'research') panel.innerHTML = `<h2>What this is based on</h2><p class="fine">An independent student project at the Harvard Graduate School of Education; not an official Harvard University product. For learning only — not a substitute for professional advice.</p><p>${stageNote}</p><p>The five response types come from a MAPS-based workbook. MAPS measures seven parenting practices; the five levels used here are an interpretation, not a clinical type. Baby and toddler examples adapt it for younger ages.</p><p>The hearts, reactions, and areas are written for reflection. They aren’t a test or a measurement.</p><ul class="source-list">${SOURCES.map(s => `<li><a href="${s.url}" target="_blank" rel="noopener">${s.title}</a></li>`).join('')}</ul><p><a href="research/parenting-development-review.md" target="_blank">Full literature review</a></p><div class="sheet-actions">${G.chosen && history[round] ? button('Back to the scene','back-analysis','next-btn') : button('All scenes','library','next-btn')}</div>`;
     panel.scrollTop = 0;
     if (phaseChanged) {
       const heading = panel.querySelector('h1,h2,button');
@@ -348,7 +374,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   }
   function renderCustom() {
     customOpen = true;
-    panel.innerHTML = `<label for="customText">What would you say?</label><textarea id="customText" maxlength="500" placeholder="Your words or action"></textarea><label for="customStyle">Which response type is closest? (optional)</label><select id="customStyle"><option value="-1">Leave it open</option>${STYLES.map((s,i) => `<option value="${i}">${s.name}</option>`).join('')}</select><p class="fine">The simulator doesn’t read your words; the type you pick decides the reaction.</p><div class="sheet-actions">${button('Say it','send','next-btn')}${button('Back','cancel','retry')}</div>`;
+    panel.innerHTML = `${stepHead(2, 'Write your own', 'Type what you would say or do.')}<label for="customText">What would you say?</label><textarea id="customText" maxlength="500" placeholder="Your words or action"></textarea><label for="customStyle">Which response type is closest? (optional)</label><select id="customStyle"><option value="-1">Leave it open</option>${STYLES.map((s,i) => `<option value="${i}">${s.name}</option>`).join('')}</select><p class="fine">The simulator doesn’t read your words; the type you pick decides the reaction.</p><div class="sheet-actions">${button('Say it','send','next-btn')}${button('Back','cancel','retry')}</div>`;
     document.getElementById('customText').focus();
   }
   function nextRound() { round++; order = shuffle(); comparing = false; G.chosen = null; G.phase = 'choose'; run(['jump',11.6]); render(); }
