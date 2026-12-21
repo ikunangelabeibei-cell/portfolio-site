@@ -357,3 +357,13 @@ html,body { background:#efe3cf; }
 /* Scene list: one scene per row */
 #practice .scene-grid { grid-template-columns:1fr !important; }
 #practice .scene-tile:last-child:nth-child(odd) { grid-column:auto; }
+
+/* Scene page: two separate sections */
+.lib-sec { margin:16px 0 4px; }
+.sec-title { display:flex; align-items:center; gap:8px; font:700 16px/1.2 var(--serif); color:var(--ink); margin:0 0 10px !important; }
+.sec-title::before { content:""; width:4px; height:16px; border-radius:2px; background:#c8642a; }
+.lib-sec.own { padding:14px; background:#fdf0dc; border:2px dashed var(--rim); border-radius:18px; }
+.lib-sec.own .sec-title { margin-bottom:10px !important; }
+.own-btn { margin:0 !important; background:#fff !important; }
+.own-btn .mi { background:#fde0c2 !important; }
+.own-btn b { font-size:17px; }
