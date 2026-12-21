@@ -337,7 +337,8 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       <h1 class="logo">${escapeHTML(name)}</h1>
       <p class="intro-age">${escapeHTML(stageInfo(stage).short)} · ${escapeHTML(stageInfo(stage).ages)} 岁</p>
       <p class="tagline">${escapeHTML(named(stageInfo(stage).blurb))}接下来，你会陪${escapeHTML(name)}经历几个日常时刻，看看不同的回应会带来什么。</p>
-      ${button('开始 →','library','next-btn big')}`;
+      ${button('开始 →','library','next-btn big')}
+      <button class="look-btn" data-action="design"><span aria-hidden="true">👶</span><b>把宝宝变成我家孩子的样子</b><small>肤色、脸型、发型、衣服，都可以照着你的孩子来调</small></button>`;
     if (G.phase === 'library') panel.innerHTML = `
       <h2>选一个场景</h2><p class="step-hint">先选孩子的年龄，再点一个场景开始。</p>
       ${babyCard()}
