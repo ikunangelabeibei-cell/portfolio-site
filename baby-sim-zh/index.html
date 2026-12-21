@@ -380,31 +380,18 @@
     <button class="start" id="beginBtn">开始</button>
   </div>
 
-  <div id="creator" class="panel fade">
-    <div class="panel-head ctitle">给宝宝选个样子 <button class="dice" id="dice">🎲 随机一下</button></div>
-    <div class="tabs">
-      <button class="tab" data-cat="gender">性别</button>
-      <button class="tab" data-cat="face">脸型</button>
-      <button class="tab" data-cat="skin">肤色</button>
-      <button class="tab" data-cat="hair">发型</button>
-      <button class="tab" data-cat="outfit">衣服</button>
-    </div>
-    <div class="section" id="secCarousel">
-      <div class="stage">
-        <button class="arrow" id="arrL" aria-label="上一个">‹</button>
-        <div class="viewport" id="viewport"><div class="strip" id="strip"></div></div>
-        <button class="arrow" id="arrR" aria-label="下一个">›</button>
-      </div>
-      <div class="optname" id="optName"></div>
-      <div class="dots" id="dots"></div>
-      <div id="hairColors"><div class="sublabel">发色</div><div class="swatches" id="swatches"></div></div>
-    </div>
-    <div class="section" id="secSkin">
-      <div class="slider" id="skinTrack"><div class="knob" id="skinKnob"></div></div>
-      <div class="optname">肤色</div>
-      <div class="sublabel">左右拖动来选 · 每个孩子都不一样</div>
-    </div>
-    <button class="start" id="startBtn">进入场景 →</button>
+  <div id="creator" class="panel fade wardrobe" aria-label="给宝宝选个样子">
+    <nav class="wr-tabs" role="tablist" aria-label="分类">
+      <button class="tab" data-cat="gender" role="tab"><span class="wr-ico">👶</span><em>宝宝</em></button>
+      <button class="tab" data-cat="face" role="tab"><span class="wr-ico">🙂</span><em>脸型</em></button>
+      <button class="tab" data-cat="skin" role="tab"><span class="wr-ico">🎨</span><em>肤色</em></button>
+      <button class="tab" data-cat="hair" role="tab"><span class="wr-ico">💇</span><em>发型</em></button>
+      <button class="tab" data-cat="outfit" role="tab"><span class="wr-ico">👕</span><em>衣服</em></button>
+    </nav>
+    <div class="wr-cabinet"><div class="wr-grid" id="wrGrid" role="listbox" aria-label="选项"></div></div>
+    <div id="hairColors" class="wr-colors"><span>发色</span><div class="swatches" id="swatches"></div></div>
+    <div class="wr-detail" id="wrDetail" aria-live="polite"></div>
+    <div class="wr-foot"><button class="dice" id="dice">🎲 随机搭配</button><button class="start" id="startBtn">就穿这身，进入场景 →</button></div>
   </div>
 
   <div id="bubble" class="bubble fade">呜……我的积木塔倒了。<br>你帮帮我好不好？</div>
@@ -885,13 +872,23 @@ function skinAt(v, out = new THREE.Color()) {
 }
 const HAIR_COLORS = ['#6b4a33', '#1c1514', '#d9aa5f', '#9a4a2c', '#3a2518'];
 const OUTFITS = {
-  onesie:   { top: '#ffd46e', belly: '#fff2cc', arms: 'top', legs: '#ffd46e', feet: 'skin' },
-  dress:    { top: '#f7a1bd', belly: '#ffd3e1', arms: 'skin', legs: 'skin', feet: '#ffffff', skirt: true, sash: true, sleeves: true },
-  overalls: { top: '#5f86c4', belly: '#86a9dd', arms: '#ff9e80', legs: '#5f86c4', feet: '#ffffff' },
-  tshirt:   { top: '#8fd3b3', belly: '#b5e6cf', arms: 'skin', legs: '#6c7fb3', feet: '#ffffff', sleeves: true },
+  duck:       { top: '#ffd46e', belly: '#fff2cc', arms: 'top', legs: '#ffd46e', feet: 'skin' },
+  cloud:      { top: '#a9d4f5', belly: '#e6f3fd', arms: 'top', legs: '#a9d4f5', feet: '#ffffff' },
+  mint:       { top: '#9fdcc3', belly: '#e3f6ee', arms: 'top', legs: '#9fdcc3', feet: 'skin' },
+  bear:       { top: '#c89b72', belly: '#f1dcc4', arms: 'top', legs: '#c89b72', feet: '#8a6244' },
+  strawberry: { top: '#f7a1bd', belly: '#ffd3e1', arms: 'skin', legs: 'skin', feet: '#ffffff', skirt: true, sash: true, sleeves: true },
+  lavender:   { top: '#c9b3ec', belly: '#ece3fa', arms: 'skin', legs: 'skin', feet: '#ffffff', skirt: true, sash: true, sleeves: true },
+  overalls:   { top: '#5f86c4', belly: '#86a9dd', arms: '#ff9e80', legs: '#5f86c4', feet: '#ffffff' },
+  dino:       { top: '#8fd3b3', belly: '#b5e6cf', arms: 'skin', legs: '#6c7fb3', feet: '#ffffff', sleeves: true },
 };
-
-// little SVG thumbnails for the option cards
+// baby clothes drawn on a little wooden hanger
+const hanger = `<path d="M32 4 q5 0 5 5 q0 3 -5 5" stroke="#b07a45" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M10 20 L32 13 L54 20" stroke="#b07a45" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+const snaps = c => [38, 44, 50].map(y => `<circle cx="32" cy="${y}" r="1.4" fill="${c}"/>`).join('');
+const onesieSvg = (top, belly, extra = '') => hanger + `<path d="M20 18 H44 L56 27 L50 34 L45 30 V50 Q45 58 39 58 H35 V52 H29 V58 H25 Q19 58 19 50 V30 L14 34 L8 27 Z" fill="${top}"/><ellipse cx="32" cy="38" rx="8" ry="10" fill="${belly}"/><path d="M29 52 H35" stroke="${belly}" stroke-width="2" stroke-linecap="round"/>` + extra;
+const dressSvg = (top, belly) => hanger + `<path d="M24 18 H40 L46 24 L42 30 L52 58 H12 L22 30 L18 24 Z" fill="${top}"/><rect x="21" y="29" width="22" height="4" rx="2" fill="#fff"/><path d="M12 58 q5 -4 10 0 q5 -4 10 0 q5 -4 10 0 q5 -4 10 0" stroke="${belly}" stroke-width="3" fill="none"/>`;
+const overallSvg = hanger + `<path d="M20 18 H44 L54 26 L48 32 V30 H16 V32 L10 26 Z" fill="#ff9e80"/><path d="M19 28 H45 V48 Q45 58 39 58 H35 V50 H29 V58 H25 Q19 58 19 48 Z" fill="#5f86c4"/><rect x="21" y="17" width="4" height="13" fill="#5f86c4"/><rect x="39" y="17" width="4" height="13" fill="#5f86c4"/><circle cx="23" cy="30" r="2" fill="#ffd46e"/><circle cx="41" cy="30" r="2" fill="#ffd46e"/><rect x="27" y="34" width="10" height="7" rx="2" fill="#86a9dd"/>`;
+const dinoSvg = hanger + `<path d="M20 18 H44 L54 26 L48 32 L45 30 V40 H19 V30 L16 32 L10 26 Z" fill="#8fd3b3"/><path d="M24 24 l3 -4 l3 4 l3 -4 l3 4 l3 -4 l3 4" fill="#5fb390"/><path d="M19 40 H45 L44 58 H35 L32 48 L29 58 H20 Z" fill="#6c7fb3"/>`;
+// little SVG thumbnails// little SVG thumbnails for the option cards
 const HC = '#3a2a24';
 const face = (rx = 18, ry = 18, cheeks = 4) => `<ellipse cx="32" cy="36" rx="${rx}" ry="${ry}" fill="#f3cba8"/>
   <circle cx="26" cy="36" r="2.2" fill="#2a1d22"/><circle cx="38" cy="36" r="2.2" fill="#2a1d22"/>
@@ -902,27 +899,34 @@ const tuftSvg = `<path d="M32 19 q7 -7 1 -11" stroke="${HC}" stroke-width="3" fi
 const topCap = `<path d="M14 33 C14 12 50 12 50 33 Q32 24 14 33 Z" fill="${HC}"/>`;
 const OPTIONS = {
   gender: [
-    { id: 'unspecified', name: '不指定', icon: face() + tuftSvg },
-    { id: 'girl', name: '女孩', icon: face() + tuftSvg + bowSvg },
-    { id: 'boy', name: '男孩', icon: face() + tuftSvg + `<path d="M17 24 Q32 8 47 24 Z" fill="#7cc6ff"/><rect x="40" y="21" width="12" height="4" rx="2" fill="#7cc6ff"/>` },
+    { id: 'unspecified', name: '不指定', icon: face() + tuftSvg, desc: '不指定性别，场景里用名字称呼宝宝。', tags: ['默认'], say: '我就是我！' },
+    { id: 'girl', name: '女孩', icon: face() + tuftSvg + bowSvg, desc: '小女孩，头上有个粉色蝴蝶结。', tags: ['蝴蝶结'], say: '我有蝴蝶结！' },
+    { id: 'boy', name: '男孩', icon: face() + tuftSvg + `<path d="M17 24 Q32 8 47 24 Z" fill="#7cc6ff"/><rect x="40" y="21" width="12" height="4" rx="2" fill="#7cc6ff"/>`, desc: '小男孩，戴一顶蓝色小帽子。', tags: ['小帽子'], say: '我是男子汉！' },
   ],
   face: [
-    { id: 'round', name: '圆脸', icon: face(), scale: [1, 1, 1], cheek: 1 },
-    { id: 'oval', name: '鹅蛋脸', icon: face(15, 21, 3), scale: [0.96, 1.05, 0.98], cheek: 0.85 },
-    { id: 'chubby', name: '肉嘟嘟脸', icon: face(21, 17, 6), scale: [1.04, 0.97, 1.02], cheek: 1.3 },
+    { id: 'round', name: '圆脸', icon: face(), scale: [1, 1, 1], cheek: 1, desc: '圆圆的小脸，最常见的宝宝脸。', tags: ['圆润'], say: '捏捏我的脸～' },
+    { id: 'oval', name: '鹅蛋脸', icon: face(15, 21, 3), scale: [0.96, 1.05, 0.98], cheek: 0.85, desc: '稍微长一点的鹅蛋脸，五官更清秀。', tags: ['清秀'], say: '我长大一点啦！' },
+    { id: 'chubby', name: '肉嘟嘟脸', icon: face(21, 17, 6), scale: [1.04, 0.97, 1.02], cheek: 1.3, desc: '肉嘟嘟的大脸蛋，红扑扑的。', tags: ['婴儿肥'], say: '嘿嘿，肉肉的！' },
   ],
   hair: [
-    { id: 'tuft', name: '小呆毛', icon: face() + tuftSvg },
-    { id: 'bob', name: '短发', icon: `<rect x="12" y="24" width="40" height="30" rx="12" fill="${HC}"/>` + face() + topCap },
-    { id: 'pigtails', name: '双马尾', icon: `<circle cx="11" cy="30" r="8" fill="${HC}"/><circle cx="53" cy="30" r="8" fill="${HC}"/>` + face() + topCap },
-    { id: 'curly', name: '卷发', icon: face() + [14, 20, 27, 34, 41, 47, 51, 13].map((x, i) => `<circle cx="${x + 1}" cy="${[28, 19, 14, 13, 15, 20, 28, 36][i]}" r="7" fill="${HC}"/>`).join('') },
+    { id: 'tuft', name: '小呆毛', icon: face() + tuftSvg, desc: '头顶一撮翘起来的小呆毛。', tags: ['0–1 岁'], say: '呆毛立起来了！' },
+    { id: 'bob', name: '蘑菇头', desc: '齐刘海的小蘑菇头。', tags: ['1–3 岁'], say: '新发型！', icon: `<rect x="12" y="24" width="40" height="30" rx="12" fill="${HC}"/>` + face() + topCap },
+    { id: 'pigtails', name: '小揪揪', desc: '两边扎起来的小揪揪。', tags: ['1–3 岁'], say: '晃一晃～', icon: `<circle cx="11" cy="30" r="8" fill="${HC}"/><circle cx="53" cy="30" r="8" fill="${HC}"/>` + face() + topCap },
+    { id: 'curly', name: '小卷毛', desc: '软软的自然卷。', tags: ['自然卷'], say: '我的头发卷卷的！', icon: face() + [14, 20, 27, 34, 41, 47, 51, 13].map((x, i) => `<circle cx="${x + 1}" cy="${[28, 19, 14, 13, 15, 20, 28, 36][i]}" r="7" fill="${HC}"/>`).join('') },
   ],
   outfit: [
-    { id: 'onesie', name: '连体衣', icon: `<circle cx="14" cy="24" r="7" fill="#ffd46e"/><circle cx="50" cy="24" r="7" fill="#ffd46e"/><rect x="16" y="14" width="32" height="40" rx="15" fill="#ffd46e"/><ellipse cx="32" cy="36" rx="9" ry="11" fill="#fff2cc"/>` },
-    { id: 'overalls', name: '背带裤', icon: `<rect x="12" y="14" width="40" height="18" rx="8" fill="#ff9e80"/><rect x="18" y="24" width="28" height="30" rx="6" fill="#5f86c4"/><rect x="20" y="12" width="4" height="14" fill="#5f86c4"/><rect x="40" y="12" width="4" height="14" fill="#5f86c4"/><circle cx="24" cy="29" r="2" fill="#ffd46e"/><circle cx="40" cy="29" r="2" fill="#ffd46e"/>` },
-    { id: 'dress', name: '连衣裙', icon: `<circle cx="20" cy="18" r="6" fill="#f7a1bd"/><circle cx="44" cy="18" r="6" fill="#f7a1bd"/><path d="M23 14 H41 L52 54 H12 Z" fill="#f7a1bd"/><rect x="21" y="27" width="22" height="4" rx="2" fill="#fff"/><path d="M12 54 H52" stroke="#fff" stroke-width="3"/>` },
-    { id: 'tshirt', name: 'T恤长裤', icon: `<path d="M18 12 H46 L54 22 L47 27 V36 H17 V27 L10 22 Z" fill="#8fd3b3"/><path d="M18 36 H46 L45 56 H35 L32 44 L29 56 H19 Z" fill="#6c7fb3"/>` },
+    { id: 'duck', name: '小黄鸭连体衣', icon: onesieSvg('#ffd46e', '#fff2cc', '<circle cx="32" cy="36" r="3.5" fill="#ff9e3d"/>'), desc: '纯棉包脚连体衣，暖暖的鹅黄色。', tags: ['柔软纯棉', '0–1 岁'], say: '黄黄的，像小鸭子！' },
+    { id: 'cloud', name: '云朵连体衣', icon: onesieSvg('#a9d4f5', '#e6f3fd'), desc: '浅蓝色的云朵图案，适合午睡。', tags: ['透气', '0–1 岁'], say: '软软的，好想睡觉……' },
+    { id: 'mint', name: '薄荷条纹连体衣', icon: onesieSvg('#9fdcc3', '#e3f6ee', '<path d="M19 30 H45 M19 44 H45" stroke="#e3f6ee" stroke-width="2.5"/>'), desc: '清爽的薄荷绿，夏天穿刚好。', tags: ['清爽', '0–2 岁'], say: '凉凉的，舒服！' },
+    { id: 'bear', name: '小熊连体衣', icon: onesieSvg('#c89b72', '#f1dcc4', '<circle cx="26" cy="20" r="3" fill="#8a6244"/><circle cx="38" cy="20" r="3" fill="#8a6244"/>'), desc: '暖棕色的小熊款，冬天最暖和。', tags: ['加厚保暖', '0–2 岁'], say: '我是小熊！嗷呜～' },
+    { id: 'strawberry', name: '草莓小纱裙', icon: dressSvg('#f7a1bd', '#ffd3e1'), desc: '粉粉的蓬蓬纱裙，配白色小袜子。', tags: ['蓬蓬裙摆', '1–3 岁'], say: '转一圈！裙子会飞～' },
+    { id: 'lavender', name: '薰衣草小纱裙', icon: dressSvg('#c9b3ec', '#ece3fa'), desc: '淡紫色纱裙，适合去公园。', tags: ['轻盈', '1–3 岁'], say: '紫色的！好漂亮！' },
+    { id: 'overalls', name: '牛仔背带裤', icon: overallSvg, desc: '耐磨背带裤，爬来爬去也不怕。', tags: ['耐磨', '1–3 岁'], say: '我可以到处爬啦！' },
+    { id: 'dino', name: '小恐龙T恤', icon: dinoSvg, desc: '恐龙背刺 T 恤配蓝色长裤。', tags: ['活泼', '1–3 岁'], say: '嗷！我是恐龙！' },
   ],
+  skin: SKIN_HEX.map((c, i) => ({ id: 'skin' + i, name: ['象牙白', '奶油色', '小麦色', '蜜糖色', '焦糖色', '可可色', '深可可色'][i], v: i / (SKIN_HEX.length - 1),
+    icon: `<ellipse cx="32" cy="34" rx="20" ry="20" fill="${c}"/><circle cx="25" cy="34" r="2.3" fill="#2a1d22"/><circle cx="39" cy="34" r="2.3" fill="#2a1d22"/><circle cx="20" cy="41" r="4" fill="#ff9aa8" opacity=".6"/><circle cx="44" cy="41" r="4" fill="#ff9aa8" opacity=".6"/><path d="M29 43 q3 3 6 0" stroke="#9a3d45" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+    desc: '每个宝宝的肤色都不一样，都很可爱。', tags: ['肤色'], say: '这就是我！' })),
 };
 
 let faceParams = FACE_PARAMS.round;
@@ -1030,37 +1034,26 @@ let popAt = -99;   // wall-clock moment of the last edit (drives the little "pop
 let W = 0;         // wall clock (idle motion), separate from the story clock
 
 const cr = {
-  tabs: [...document.querySelectorAll('.tab')], strip: $('strip'), viewport: $('viewport'), dots: $('dots'),
-  optName: $('optName'), hairColors: $('hairColors'), swatches: $('swatches'), secCarousel: $('secCarousel'),
-  secSkin: $('secSkin'), track: $('skinTrack'), knob: $('skinKnob'), arrL: $('arrL'), arrR: $('arrR'),
+  tabs: [...document.querySelectorAll('#creator .tab')], grid: $('wrGrid'), detail: $('wrDetail'),
+  hairColors: $('hairColors'), swatches: $('swatches'),
 };
-cr.swatches.innerHTML = HAIR_COLORS.map((c, i) => `<button class="swatch" data-i="${i}" style="background:${c}"></button>`).join('');
-cr.track.style.background = `linear-gradient(90deg, ${SKIN_HEX.join(', ')})`;
-let builtCat = '';
+cr.swatches.innerHTML = HAIR_COLORS.map((c, i) => `<button class="swatch" data-i="${i}" style="background:${c}" aria-label="发色 ${i + 1}"></button>`).join('');
+const skinIndex = v => Math.round(clamp(v) * (SKIN_HEX.length - 1));
+const selIndex = st => st.tab === 'skin' ? skinIndex(st.skin) : st[st.tab];
+let builtCat = '', builtSel = -1, builtColor = -1;
+const lookSay = st => OPTIONS[st.tab][selIndex(st)]?.say || '';
 function renderCreator(st) {
-  cr.tabs.forEach(b => b.classList.toggle('active', b.dataset.cat === st.tab));
-  const isSkin = st.tab === 'skin';
-  cr.secCarousel.style.display = isSkin ? 'none' : '';
-  cr.secSkin.style.display = isSkin ? '' : 'none';
-  cr.knob.style.left = (st.skin * 100) + '%';
-  cr.knob.style.background = '#' + skinAt(st.skin).getHexString();
-  if (isSkin) return;
-  const opts = OPTIONS[st.tab], idx = st[st.tab];
-  const rebuilt = builtCat !== st.tab;
-  if (rebuilt) {
-    cr.strip.innerHTML = opts.map(o => `<div class="card2"><svg viewBox="0 0 64 64">${o.icon}</svg></div>`).join('');
-    cr.dots.innerHTML = opts.map(() => '<i></i>').join('');
-    builtCat = st.tab;
-    cr.strip.style.transition = 'none';
-  }
-  [...cr.strip.children].forEach((el, i) => el.classList.toggle('sel', i === idx));
-  [...cr.dots.children].forEach((el, i) => el.classList.toggle('on', i === idx));
-  const cardW = cr.strip.children[0].offsetWidth + 10;
-  cr.strip.style.transform = `translateX(${cr.viewport.clientWidth / 2 - idx * cardW - (cardW - 10) / 2}px)`;
-  if (rebuilt) { cr.strip.offsetWidth; cr.strip.style.transition = ''; }
-  cr.optName.textContent = opts[idx].name;
+  const idx = selIndex(st);
+  if (builtCat === st.tab && builtSel === idx && builtColor === st.hairColor) return;
+  cr.tabs.forEach(b => { const on = b.dataset.cat === st.tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
+  const opts = OPTIONS[st.tab];
+  if (builtCat !== st.tab) cr.grid.innerHTML = opts.map((o, i) => `<button class="wr-item" role="option" data-i="${i}"><span class="wr-art"><svg viewBox="0 0 64 64" aria-hidden="true">${o.icon}</svg></span><span class="wr-label">${o.name}</span></button>`).join('');
+  [...cr.grid.children].forEach((el, i) => { el.classList.toggle('sel', i === idx); el.setAttribute('aria-selected', String(i === idx)); });
+  const o = opts[idx];
+  cr.detail.innerHTML = o ? `<b>✦ ${o.name}</b><p>${o.desc || ''}</p><div class="wr-tags">${(o.tags || []).map(t => `<span>${t}</span>`).join('')}</div>` : '';
   cr.hairColors.style.display = st.tab === 'hair' ? '' : 'none';
   [...cr.swatches.children].forEach((el, i) => el.classList.toggle('sel', i === st.hairColor));
+  builtCat = st.tab; builtSel = idx; builtColor = st.hairColor;
 }
 const show = (el, on) => { el.classList.toggle('show', on); el.inert = !on; el.setAttribute('aria-hidden', String(!on)); };
 
@@ -1174,20 +1167,22 @@ function finish() {
 }
 
 // creator controls
-function step(dir) { const n = OPTIONS[live.tab].length; live[live.tab] = (live[live.tab] + dir + n) % n; popAt = W; }
-cr.arrL.onclick = () => step(-1); cr.arrR.onclick = () => step(1);
+function step(dir) {
+  if (live.tab === 'skin') { const n = SKIN_HEX.length; live.skin = ((skinIndex(live.skin) + dir + n) % n) / (n - 1); }
+  else { const n = OPTIONS[live.tab].length; live[live.tab] = (live[live.tab] + dir + n) % n; }
+  popAt = W;
+}
 cr.tabs.forEach(b => b.onclick = () => { live.tab = b.dataset.cat; });
-cr.strip.onclick = e => {
-  const i = [...cr.strip.children].indexOf(e.target.closest('.card2'));
-  if (i >= 0 && i !== live[live.tab]) { live[live.tab] = i; popAt = W; }
+cr.grid.onclick = e => {
+  const b = e.target.closest('.wr-item'); if (!b) return;
+  const i = +b.dataset.i;
+  if (live.tab === 'skin') live.skin = OPTIONS.skin[i].v; else live[live.tab] = i;
+  popAt = W;
 };
 cr.swatches.onclick = e => { const b = e.target.closest('.swatch'); if (b) { live.hairColor = +b.dataset.i; popAt = W; } };
-const skinFrom = e => { const r = cr.track.getBoundingClientRect(); live.skin = clamp((e.clientX - r.left) / r.width); };
-cr.track.onpointerdown = e => { cr.track.setPointerCapture(e.pointerId); skinFrom(e); };
-cr.track.onpointermove = e => { if (cr.track.hasPointerCapture(e.pointerId)) skinFrom(e); };
 $('dice').onclick = () => {
   for (const k of ['gender', 'face', 'hair', 'outfit']) live[k] = Math.floor(Math.random() * OPTIONS[k].length);
-  live.hairColor = Math.floor(Math.random() * HAIR_COLORS.length); live.skin = Math.random(); popAt = W;
+  live.hairColor = Math.floor(Math.random() * HAIR_COLORS.length); live.skin = Math.floor(Math.random() * SKIN_HEX.length) / (SKIN_HEX.length - 1); popAt = W;
 };
 $('beginBtn').onclick = () => { if (G.phase === 'title') { G.phase = 'create'; run(['play', CREATE_AT]); } };
 ui.startBtn.onclick = () => { if (G.phase === 'create') startStory(); };
@@ -1361,6 +1356,7 @@ function update(t, W, dt) {
   camera.position.y += Math.sin(W * 0.27) * 0.04;
   // On phones the dialogue tray covers the lower half, so step back and lift the child into the top of the frame.
   if (narrow && G.phase !== 'title') { camera.position.z += 2.8; camera.position.y += 0.3; tmp.y -= 1.25; tmp.x -= 0.75; }
+  else if (G.phase === 'create') tmp.x -= 1.9;
   else if (G.phase !== 'title') tmp.x -= 0.65;
   camera.lookAt(tmp);
 
@@ -1520,6 +1516,7 @@ function update(t, W, dt) {
   ui.bubble.style.top = viewport.top + clamp((1 - tmp.y) / 2 * viewport.height, bh + 90, viewport.height) + 'px';
 
   practice.update(t, W);
+  if (G.phase === 'create') { const say = lookSay(live); show(ui.bubble, !!say); if (ui.bubble.textContent !== say) ui.bubble.textContent = say; }
 }
 
 const practice = createPractice({ G, ui, show, run, THREE, scene, mesh, mat, blocks, baby, rug, wall, key, clock: { renderCreator: () => renderCreator(live), createAt: CREATE_AT, titleAt: -INTRO, now: () => W } });
@@ -1528,7 +1525,7 @@ const practice = createPractice({ G, ui, show, run, THREE, scene, mesh, mat, blo
 let last = performance.now();
 addEventListener('keydown', e => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-  if (G.phase === 'create' && live.tab !== 'skin') {
+  if (G.phase === 'create') {
     if (e.key === 'ArrowLeft') step(-1);
     if (e.key === 'ArrowRight') step(1);
   }

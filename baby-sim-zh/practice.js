@@ -98,7 +98,13 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   hud.id = 'hud';
   const caption = document.createElement('div');
   caption.id = 'sceneCaption'; caption.setAttribute('aria-hidden', 'true');
-  document.getElementById('ui').append(hud, caption);
+  // Game-style dialogue layer: the parent's own bubble, a floating reaction burst, and a thought cloud over the child.
+  const youBubble = document.createElement('div'); youBubble.id = 'youBubble'; youBubble.className = 'say-bubble you';
+  const burst = document.createElement('div'); burst.id = 'burst'; burst.setAttribute('aria-hidden', 'true');
+  const thought = document.createElement('div'); thought.id = 'thought'; thought.setAttribute('aria-hidden', 'true');
+  document.getElementById('ui').append(hud, caption, youBubble, burst, thought);
+  const NEED_ICON = { milk: '🥛', bed: '🌙', store: '🍫', tower: '🧱', share: '🧸' };
+  let burstShownFor = -1;
   const header = document.createElement('header');
   header.id = 'appHeader';
   header.innerHTML = `<a class="brand" href="#" aria-label="宝宝模拟器首页"><i aria-hidden="true"></i><span>宝宝模拟器</span></a><nav class="header-actions">
@@ -512,13 +518,31 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       const inScene = ['intro','choose','react','analysis'].includes(G.phase);
       hud.hidden = !inScene;
       const key = inScene ? `${variant().name}|${round}|${turnLimit}|${mood()}|${name}` : '';
-      if (inScene && key !== hudKey) hud.innerHTML = `<div class="hud-scene"><b>${escapeHTML(variant().name)}</b><span class="dots">${Array.from({length: turnLimit}, (_, i) => `<i class="${i < round ? 'done' : i === round ? 'now' : ''}"></i>`).join('')}</span></div>${heartRow(mood())}`;
+      if (inScene && key !== hudKey) hud.innerHTML = `<div class="hud-scene"><b>${escapeHTML(variant().name)}</b><span class="dots">${Array.from({length: turnLimit}, (_, i) => `<i class="${i < round ? 'done' : i === round ? 'now' : ''}"></i>`).join('')}</span></div>
+        <div class="plate"><div class="hex"><b>${hearts(mood())}</b><small>心情</small></div><div class="plate-txt"><b>${escapeHTML(name)}</b><small>${escapeHTML(stageInfo(stage).short)} · ${escapeHTML(lens().title.split(' vs')[0])}期</small>${heartRow(mood())}</div></div>`;
       hudKey = key;
       // Speech bubble over the child: their line while choosing, their reply after a response.
       const reply = active()?.reply;
       const bubbleText = G.phase === 'custom-choose' && !custom.writing() ? custom.childLine() : G.phase === 'choose' && !customOpen ? speech() : G.phase === 'react' && reply && W > replyAt ? reply : '';
       show(ui.bubble, !!bubbleText);
       if (bubbleText && ui.bubble.textContent !== bubbleText) ui.bubble.textContent = bubbleText;
+      // Your words as a second bubble, then a +/- burst once the child reacts.
+      const youText = G.phase === 'react' ? active()?.text || '' : '';
+      youBubble.classList.toggle('show', !!youText);
+      if (youText && youBubble.dataset.t !== youText) { youBubble.dataset.t = youText; youBubble.innerHTML = `<small>你</small>${escapeHTML(youText)}`; }
+      if (G.phase === 'react' && W > replyAt && burstShownFor !== history.length) {
+        burstShownFor = history.length;
+        const d = hearts(moodAfter(round + 1)) - hearts(moodAfter(round));
+        burst.className = d > 0 ? 'up' : d < 0 ? 'down' : 'same';
+        burst.innerHTML = d > 0 ? `+${d} ${ICON.heart}` : d < 0 ? `${d} ${ICON.heart}` : '心情不变';
+        burst.style.animation = 'none'; burst.offsetWidth; burst.style.animation = '';
+        burst.classList.add('go');
+      }
+      if (G.phase !== 'react') burst.classList.remove('go');
+      // A thought cloud shows what the child needs while you decide.
+      const wantThought = ['intro', 'choose'].includes(G.phase) && !customOpen && ui.bubble.classList.contains('show');
+      thought.classList.toggle('show', wantThought);
+      if (wantThought) { thought.textContent = NEED_ICON[selected.id] || '💭'; thought.style.left = ui.bubble.style.left; thought.style.top = ui.bubble.style.top; }
       // Opening narration plays as captions over the scene.
       const beats = G.phase === 'intro' ? (info()?.beats || [variant().intro]).map(named) : [];
       const beat = beats[Math.min(beats.length - 1, Math.floor((W - introAt - 0.2) / 1.8))];
