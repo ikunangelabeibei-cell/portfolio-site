@@ -352,7 +352,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
         <div class="scene-grid">${sceneTiles()}</div>
       </section>
       ${theoryTag('场景按孩子所处的发展阶段设计：每个阶段有不同的核心成长任务，同一种回应在不同年龄的效果也不同。', ['erikson'])}
-      <p class="fine lib-foot">哈佛大学教育研究生院独立研究项目，仅供学习参考。</p>`;
+      <p class="fine lib-foot">依据 ${THEORY_IDS.length} 篇核对过的研究文献 · ${button('研究依据','research','text-button inline')} · ${button(soundOn ? '声音：开' : '声音：关','sound-toggle','text-button inline')} · <a class="text-button inline" href="../baby-sim/" lang="en">English</a><br>哈佛大学教育研究生院独立研究项目，仅供学习参考。</p>`;
     if (G.phase === 'intro') panel.innerHTML = `
       ${stepHead(1, '看看发生了什么', '读一下情况，想好了就点下面的按钮。')}
       ${info() ? `<p class="scene-summary">${escapeHTML(named(info().summary))}</p><p class="need-line"><b>💡 提示</b> ${escapeHTML(named(info().need))}</p>` : ''}
