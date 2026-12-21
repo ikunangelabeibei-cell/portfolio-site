@@ -120,7 +120,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
 
   let stage = 'toddler';
   let name = store.get('baby-sim-name-zh', '朵朵') || '朵朵';
-  const saveName = value => { name = String(value || '').trim().slice(0, 24) || '朵朵'; store.set('baby-sim-name-zh', name); };
+  const saveName = value => { const v = String(value || '').trim().slice(0, 24); name = v || '朵朵'; if (v) store.set('baby-sim-name-zh', v); else try { localStorage.removeItem('baby-sim-name-zh'); } catch {} };
   let selected = SCENARIOS.find(s => s.id === RECOMMENDED.id);
   let round = 0;
   let turnLimit = 3;
@@ -334,12 +334,10 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     const babyCard = () => `<div class="baby-card"><span class="baby-ava" aria-hidden="true">👶</span><div class="baby-id"><label for="characterName">宝宝的名字</label><input id="characterName" maxlength="24" value="${escapeHTML(name)}" autocomplete="off"><small>${escapeHTML(stageInfo(stage).short)} · ${escapeHTML(stageInfo(stage).ages)} 岁</small></div>${button('👗 打扮宝宝','design','dress-btn')}</div>`;
     if (G.phase === 'welcome') panel.innerHTML = `
       <p class="cred"><span class="cred-rule" aria-hidden="true"></span><span>Harvard Graduate School of Education<small>哈佛大学教育研究生院 · 循证育儿研究项目</small></span></p>
-      <p class="intro-kicker">认识一下</p>
-      <h1 class="logo">${escapeHTML(name)}</h1>
-      <p class="intro-age">${escapeHTML(stageInfo(stage).short)} · ${escapeHTML(stageInfo(stage).ages)} 岁</p>
-      <p class="tagline">${escapeHTML(named(stageInfo(stage).blurb))}接下来，你会陪${escapeHTML(name)}经历几个日常时刻，看看不同的回应会带来什么。</p>
-      ${button('开始 →','library','next-btn big')}
-      <button class="look-btn" data-action="design"><span aria-hidden="true">👶</span><b>把宝宝变成我家孩子的样子</b><small>肤色、脸型、发型、衣服，都可以照着你的孩子来调</small></button>`;
+      <h1 class="w-title">先把宝宝，<br>变成你家孩子的样子</h1>
+      <label class="w-name" for="characterName"><span>宝宝叫什么？</span><input id="characterName" maxlength="24" value="${store.get('baby-sim-name-zh', '') ? escapeHTML(name) : ''}" autocomplete="off" placeholder="比如：小米粒"></label>
+      <button class="w-dress" data-action="design"><span class="w-dress-ico" aria-hidden="true">👗</span><b>打扮我的宝宝</b><small>肤色 · 脸型 · 发型 · 衣服</small></button>
+      ${button('打扮好了，开始练习 →','library','w-start')}`;
     if (G.phase === 'library') panel.innerHTML = `
       <h2>选一个场景</h2><p class="step-hint">先选孩子的年龄，再点一个场景开始。</p>
       ${babyCard()}

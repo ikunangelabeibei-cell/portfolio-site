@@ -352,9 +352,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=Noto+Serif+SC:wght@500;600&family=Figtree:wght@400;500;700&family=Baloo+2:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="simulator-ui.css">
-<link rel="stylesheet" href="custom-ui.css">
-<link rel="stylesheet" href="pro-theme.css">
+<link rel="stylesheet" href="simulator-ui.css?v=1797895260">
+<link rel="stylesheet" href="custom-ui.css?v=1797895260">
+<link rel="stylesheet" href="pro-theme.css?v=1797895260">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -475,7 +475,7 @@
 
 <script type="module">
 history.scrollRestoration = "manual";
-import { createPractice } from './practice.js';
+import { createPractice } from './practice.js?v=1797895260';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -1519,7 +1519,7 @@ function update(t, W, dt) {
   ui.bubble.style.top = viewport.top + clamp((1 - tmp.y) / 2 * viewport.height, bh + 90, viewport.height) + 'px';
 
   practice.update(t, W);
-  if (G.phase === 'create' && document.activeElement !== wrName && wrName.value !== practice.getName()) wrName.value = practice.getName();
+  if (G.phase === 'create' && document.activeElement !== wrName) { const saved = localStorage.getItem('baby-sim-name-zh') ? practice.getName() : ''; if (wrName.value !== saved) wrName.value = saved; }
   if (G.phase === 'create') { const say = lookSay(live); show(ui.bubble, !!say); if (ui.bubble.textContent !== say) ui.bubble.textContent = say; }
 }
 
