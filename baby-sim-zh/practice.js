@@ -119,7 +119,8 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   let soundOn = false;
 
   let stage = 'toddler';
-  let name = '朵朵';
+  let name = store.get('baby-sim-name-zh', '朵朵') || '朵朵';
+  const saveName = value => { name = String(value || '').trim().slice(0, 24) || '朵朵'; store.set('baby-sim-name-zh', name); };
   let selected = SCENARIOS.find(s => s.id === RECOMMENDED.id);
   let round = 0;
   let turnLimit = 3;
@@ -139,7 +140,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
 
   const custom = createCustomMode({ G, run,
     getStage: () => stage, setStage: value => { stage = value; if (!selected.variants[stage]) selected = SCENARIOS.find(s => s.variants[stage]); },
-    getName: () => name, setName: value => { name = value; },
+    getName: () => name, setName: saveName,
     addJournal: entry => { journal.push(entry); journal = journal.slice(-30); save(); },
     rerender: () => render(), now: () => clock.now(), onPick: level => { sound.cue(`level${level}`); run(['jump', 11.6]); } });
   const customEntry = '<button class="custom-entry" data-action="custom-start"><span aria-hidden="true">✍️</span><span><b>我的真实情境</b><small>写下一个让你觉得难办的真实时刻，练习一下，并获得有研究依据的反馈</small></span><span class="scene-arrow" aria-hidden="true">›</span></button>';
@@ -388,7 +389,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   function nextRound() { round++; order = shuffle(); comparing = false; G.chosen = null; G.phase = 'choose'; run(['jump',11.6]); render(); }
   panel.oninput = event => {
     if (custom.isCustom(G.phase) && custom.onInput(event)) return;
-    if (event.target.id === 'characterName') { name = event.target.value.trim().slice(0,24) || '朵朵'; }
+    if (event.target.id === 'characterName') saveName(event.target.value);
   };
   panel.onchange = event => { if (custom.isCustom(G.phase) && custom.onChange(event)) return; if (event.target.id === 'characterName') render(); };
   panel.onclick = event => {
@@ -506,6 +507,8 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   let hudKey = '';
   return {
     library,
+    getName: () => name,
+    setName: value => { saveName(value); },
     // Smoothed emotion weights for the 3D child, or null outside a scene.
     emotion(W, dt) {
       const t = targets(W);

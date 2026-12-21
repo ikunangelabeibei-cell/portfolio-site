@@ -381,6 +381,7 @@
   </div>
 
   <div id="creator" class="panel fade wardrobe" aria-label="给宝宝选个样子">
+    <label class="wr-name" for="wrName"><span>宝宝的名字</span><input id="wrName" maxlength="24" autocomplete="off" placeholder="写下你家孩子的名字或小名"></label>
     <nav class="wr-tabs" role="tablist" aria-label="分类">
       <button class="tab" data-cat="gender" role="tab"><span class="wr-ico">👶</span><em>宝宝</em></button>
       <button class="tab" data-cat="face" role="tab"><span class="wr-ico">🙂</span><em>脸型</em></button>
@@ -1173,6 +1174,8 @@ function step(dir) {
   popAt = W;
 }
 cr.tabs.forEach(b => b.onclick = () => { live.tab = b.dataset.cat; });
+const wrName = $('wrName');
+wrName.oninput = () => practice.setName(wrName.value);
 cr.grid.onclick = e => {
   const b = e.target.closest('.wr-item'); if (!b) return;
   const i = +b.dataset.i;
@@ -1516,6 +1519,7 @@ function update(t, W, dt) {
   ui.bubble.style.top = viewport.top + clamp((1 - tmp.y) / 2 * viewport.height, bh + 90, viewport.height) + 'px';
 
   practice.update(t, W);
+  if (G.phase === 'create' && document.activeElement !== wrName && wrName.value !== practice.getName()) wrName.value = practice.getName();
   if (G.phase === 'create') { const say = lookSay(live); show(ui.bubble, !!say); if (ui.bubble.textContent !== say) ui.bubble.textContent = say; }
 }
 
