@@ -11,6 +11,7 @@ const KEY = 'baby-sim-journal-v3-zh';
 const SEEN_KEY = 'baby-sim-onboarded-v1-zh';
 const TIPS_KEY = 'baby-sim-tips-done-v1-zh';
 const RECOMMENDED = { stage:'toddler', id:'milk' };
+const SCENE_EMOJI = { tower: '🧱', milk: '🥛', bed: '🌙', share: '🧸', store: '🛒' };
 // Age stages offered for now; the model and content still cover all five.
 const AGES = ['infant', 'toddler'];
 // How the child's mood moves after each response level; it carries through the scene and shows as hearts.
@@ -108,15 +109,14 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   const header = document.createElement('header');
   header.id = 'appHeader';
   header.innerHTML = `<a class="brand" href="#" aria-label="宝宝模拟器首页"><i aria-hidden="true"></i><span>宝宝模拟器</span></a><nav class="header-actions">
-    <button data-nav="library" id="libraryBtn" class="icon-btn" aria-label="全部场景" title="全部场景">${ICON.grid}</button>
-    <button data-nav="journal" class="icon-btn" aria-label="成长日记" title="成长日记">${ICON.book}</button>
-    <button data-nav="help" class="icon-btn" aria-label="使用说明" title="使用说明">${ICON.help}</button>
-    <button data-nav="sound" class="icon-btn" aria-label="打开声音" title="声音">${ICON.soundOff}</button>
-    <a class="icon-btn lang-btn" href="../baby-sim/" lang="en" aria-label="English version" title="English version">EN</a></nav>`;
+    <button data-nav="library" id="libraryBtn" class="icon-btn" hidden aria-label="全部场景">${ICON.grid}</button>
+    <button data-nav="sound" class="icon-btn" hidden aria-label="打开声音">${ICON.soundOff}</button>
+    <button data-nav="journal" class="memory-btn" aria-label="回忆：所有练习记录">${ICON.book}<span>回忆</span></button></nav>`;
   document.body.append(header);
   const nav = header.querySelector('#libraryBtn');
   const soundBtn = header.querySelector('[data-nav="sound"]');
   const sound = createSound();
+  let soundOn = false;
 
   let stage = 'toddler';
   let name = '朵朵';
@@ -316,7 +316,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     return SCENARIOS.filter(s => s.variants[stage]).map(s => {
       const v = getVariant(s, stage, name), meta = info(s);
       const done = journal.some(j => j.name === v.name && j.stage === STAGES[stage].label);
-      return `<button class="scene-tile ${done ? 'done' : ''}" data-scenario="${s.id}"><span class="art art-${s.id}">${SCENE_ART[s.id]}</span><b>${escapeHTML(v.name)}</b><small>${escapeHTML(meta ? named(firstSentence(meta.summary)) : v.setting)}</small>${done ? '<em>已玩过</em>' : ''}</button>`;
+      return `<button class="scene-tile ${done ? 'done' : ''}" data-scenario="${s.id}"><span class="art art-${s.id}">${SCENE_EMOJI[s.id] || SCENE_ART[s.id]}</span><b>${escapeHTML(v.name)}</b><small>${escapeHTML(meta ? named(firstSentence(meta.summary)) : v.setting)}</small>${done ? '<em>已玩过</em>' : ''}</button>`;
     }).join('');
   }
   function render() {
@@ -329,23 +329,25 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     nav.setAttribute('aria-current', G.phase === 'library' ? 'page' : 'false');
     panel.hidden = !inApp;
     if (custom.isCustom(G.phase)) panel.innerHTML = custom.html();
+    // The child card: name, age and a big "dress up" button, shown on the home page and the scene list.
+    const babyCard = () => `<div class="baby-card"><span class="baby-ava" aria-hidden="true">👶</span><div class="baby-id"><label for="characterName">宝宝的名字</label><input id="characterName" maxlength="24" value="${escapeHTML(name)}" autocomplete="off"><small>${escapeHTML(stageInfo(stage).short)} · ${escapeHTML(stageInfo(stage).ages)} 岁</small></div>${button('👗 打扮宝宝','design','dress-btn')}</div>`;
     if (G.phase === 'welcome') panel.innerHTML = `
       <p class="cred"><span class="cred-rule" aria-hidden="true"></span><span>Harvard Graduate School of Education<small>哈佛大学教育研究生院 · 循证育儿研究项目</small></span></p>
-      <h1 class="logo">宝宝模拟器</h1>
-      <p class="tagline">以发展心理学与教育学研究为依据，在安全的模拟情境里，提前练习那些让人头疼的育儿时刻。</p>
-      <div class="stats" role="list"><div role="listitem"><b>${THEORY_IDS.length}</b><span>篇核对过的<br>研究文献与指南</span></div><div role="listitem"><b>5</b><span>个发展阶段<br>0–18 岁</span></div><div role="listitem"><b>5 级</b><span>MAPS<br>回应框架</span></div></div>
-      <button class="mode-card primary" data-action="library"><b>练习日常场景</b><small>5 个常见场景 · 每个约 2 分钟 · 即时反馈</small><span aria-hidden="true">›</span></button>
-      <button class="mode-card" data-action="custom-start"><b>分析我自己的情况</b><small>写下真实经历，获得有文献支持的分析和练习</small><span aria-hidden="true">›</span></button>
-      <div class="frameworks"><p>理论基础</p><ul>${FRAMEWORKS.map(f => `<li>${f.name}<i>${f.who}</i></li>`).join('')}</ul></div>
-      <p class="fine">不打分，内容只保存在你的浏览器里。${button('查看全部研究依据','research','text-button inline')}<br>本项目为哈佛大学教育研究生院学生的独立研究项目，并非哈佛大学官方产品；内容仅供学习参考，不能替代专业意见。</p>`;
+      <p class="intro-kicker">认识一下</p>
+      <h1 class="logo">${escapeHTML(name)}</h1>
+      <p class="intro-age">${escapeHTML(stageInfo(stage).short)} · ${escapeHTML(stageInfo(stage).ages)} 岁</p>
+      <p class="tagline">${escapeHTML(named(stageInfo(stage).blurb))}接下来，你会陪${escapeHTML(name)}经历几个日常时刻，看看不同的回应会带来什么。</p>
+      ${button('开始 →','library','next-btn big')}`;
     if (G.phase === 'library') panel.innerHTML = `
       <h2>选一个场景</h2><p class="step-hint">先选孩子的年龄，再点一个场景开始。</p>
+      ${babyCard()}
       <p class="field-label">孩子多大？</p>
       <div class="age-toggle" role="tablist" aria-label="孩子的年龄">${AGES.map(id => { const s = stageInfo(id); return `<button role="tab" aria-selected="${id === stage}" data-age="${id}"><b>${escapeHTML(s.short)}</b><small>${escapeHTML(s.ages)}</small></button>`; }).join('')}</div>
       <p class="field-label">场景</p>
       <div class="scene-grid">${sceneTiles()}</div>
+      <button class="menu-btn" data-action="custom-start"><span class="mi" aria-hidden="true">📝</span><b>分析我自己的情况</b><small>写下真实经历，获得有文献支持的分析</small></button>
       ${theoryTag('场景按孩子所处的发展阶段设计：每个阶段有不同的核心成长任务，同一种回应在不同年龄的效果也不同。', ['erikson'])}
-      <div class="name-row"><label for="characterName">孩子的名字</label><input id="characterName" maxlength="24" value="${escapeHTML(name)}" autocomplete="off">${button('换个样子','design','text-button')}</div>`;
+      <p class="fine lib-foot">依据 ${THEORY_IDS.length} 篇核对过的研究文献 · ${button('研究依据','research','text-button inline')} · ${button(soundOn ? '声音：开' : '声音：关','sound-toggle','text-button inline')} · <a class="text-button inline" href="../baby-sim/" lang="en">English</a><br>哈佛大学教育研究生院学生的独立研究项目，并非哈佛大学官方产品；仅供学习参考。</p>`;
     if (G.phase === 'intro') panel.innerHTML = `
       ${stepHead(1, '看看发生了什么', '读一下情况，想好了就点下面的按钮。')}
       ${info() ? `<p class="scene-summary">${escapeHTML(named(info().summary))}</p><p class="need-line"><b>💡 提示</b> ${escapeHTML(named(info().need))}</p>` : ''}
@@ -368,7 +370,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     }
     if (G.phase === 'analysis') panel.innerHTML = analysis();
     if (G.phase === 'summary') panel.innerHTML = summary();
-    if (G.phase === 'journal') panel.innerHTML = `<h2>我的成长日记</h2>${journal.length ? journal.slice().reverse().map(j => `<article class="ex-card"><header><b>${escapeHTML(j.name)}</b><small>${escapeHTML(j.date)}</small></header>${j.question ? `<p class="fine">问题：${escapeHTML(j.question)}</p>` : ''}${j.turns.map(h => `<p class="ex-you"><span>${escapeHTML(styleName(h))}${h.aiEstimated ? ' · AI 估计' : ''}</span>${escapeHTML(h.text)}</p>${h.analysis?.betterResponse ? `<p class="fine">更好的回应方式：${escapeHTML(h.analysis.betterResponse)}</p>` : ''}`).join('')}</article>`).join('') : '<p>完成一个场景后，记录会出现在这里，只保存在这个浏览器中。</p>'}<div class="sheet-actions">${button('全部场景','library','next-btn')}${journal.length ? button('下载','download','retry') : ''}</div>`;
+    if (G.phase === 'journal') panel.innerHTML = `<h2>回忆</h2><p class="step-hint">${journal.length ? `你和${escapeHTML(name)}一起练习过的每一刻，都存在这里（只保存在这个浏览器中）。` : `还没有回忆。完成一个场景后，会自动存在这里。`}</p>${journal.length ? journal.slice().reverse().map(j => `<article class="ex-card"><header><b>${escapeHTML(j.name)}</b><small>${escapeHTML(j.date)}</small></header>${j.question ? `<p class="fine">问题：${escapeHTML(j.question)}</p>` : ''}${j.turns.map(h => `<p class="ex-you"><span>${escapeHTML(styleName(h))}${h.aiEstimated ? ' · AI 估计' : ''}</span>${escapeHTML(h.text)}</p>${h.analysis?.betterResponse ? `<p class="fine">更好的回应方式：${escapeHTML(h.analysis.betterResponse)}</p>` : ''}`).join('')}</article>`).join('') : ''}<div class="sheet-actions">${button(journal.length ? '继续练习' : '去练习','library','next-btn')}${journal.length ? button('下载','download','retry') : ''}</div>`;
     if (G.phase === 'research') panel.innerHTML = `<h2>研究依据</h2><p class="fine">本项目为哈佛大学教育研究生院（Harvard Graduate School of Education）学生的独立研究项目，并非哈佛大学官方产品。</p><p>${stageNote}</p><p>五种回应类型来自一本基于 MAPS 养育框架的练习手册。MAPS 测量七种养育行为；这里的五个层级是一种解读，不是临床分型。婴儿和幼儿的例子是针对更小年龄做的改编。</p><p>爱心、孩子的反应和各个方面都是为了帮助你反思而写的，不是测试，也不是测量。</p><ul class="source-list">${SOURCES.map(s => `<li><a href="${s.url}" target="_blank" rel="noopener">${s.title}</a></li>`).join('')}</ul><p><a href="research/parenting-development-review.md" target="_blank">完整文献综述（英文）</a></p><div class="sheet-actions">${G.chosen && history[round] ? button('回到场景','back-analysis','next-btn') : button('全部场景','library','next-btn')}</div>`;
     panel.scrollTop = 0;
     if (phaseChanged) {
@@ -402,6 +404,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       case 'library': library(); break;
       case 'welcome': welcome(); break;
       case 'research': G.phase = 'research'; render(); break;
+      case 'sound-toggle': soundOn = sound.toggle(); render(); break;
       case 'back-analysis': G.phase = 'analysis'; render(); break;
       case 'design': designFrom = G.phase; G.phase = 'create'; run(['jump',clock.createAt]); render(); break;
       case 'replay': start(selected.id); break;
