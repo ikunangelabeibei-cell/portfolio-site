@@ -331,7 +331,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     panel.hidden = !inApp;
     if (custom.isCustom(G.phase)) panel.innerHTML = custom.html();
     // The child card: name, age and a big "dress up" button, shown on the home page and the scene list.
-    const babyCard = () => `<div class="baby-card"><span class="baby-ava" aria-hidden="true">👶</span><div class="baby-id"><label for="characterName">宝宝的名字</label><input id="characterName" maxlength="24" value="${escapeHTML(name)}" autocomplete="off"><small>${escapeHTML(stageInfo(stage).short)} · ${escapeHTML(stageInfo(stage).ages)} 岁</small></div>${button('👗 打扮宝宝','design','dress-btn')}</div>`;
+    const babyCard = () => `<div class="baby-card"><span class="baby-ava" aria-hidden="true">👶</span><div class="baby-id"><label for="characterName">宝宝的名字</label><input id="characterName" maxlength="24" value="${escapeHTML(name)}" autocomplete="off"><small>${escapeHTML(stageInfo(stage).short)} · ${escapeHTML(stageInfo(stage).ages)} 岁</small></div>${button('👗 重新打扮','design','dress-btn')}</div>`;
     if (G.phase === 'welcome') panel.innerHTML = `
       <p class="cred"><span class="cred-rule" aria-hidden="true"></span><span>Harvard Graduate School of Education<small>哈佛大学教育研究生院 · 循证育儿研究项目</small></span></p>
       <h1 class="w-title">先把宝宝，<br>变成你家孩子的样子</h1>
@@ -347,7 +347,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       <div class="scene-grid">${sceneTiles()}</div>
       <button class="menu-btn" data-action="custom-start"><span class="mi" aria-hidden="true">📝</span><b>分析我自己的情况</b><small>写下真实经历，获得有文献支持的分析</small></button>
       ${theoryTag('场景按孩子所处的发展阶段设计：每个阶段有不同的核心成长任务，同一种回应在不同年龄的效果也不同。', ['erikson'])}
-      <p class="fine lib-foot">依据 ${THEORY_IDS.length} 篇核对过的研究文献 · ${button('研究依据','research','text-button inline')} · ${button(soundOn ? '声音：开' : '声音：关','sound-toggle','text-button inline')} · <a class="text-button inline" href="../baby-sim/" lang="en">English</a><br>哈佛大学教育研究生院学生的独立研究项目，并非哈佛大学官方产品；仅供学习参考。</p>`;
+      <p class="fine lib-foot">哈佛大学教育研究生院独立研究项目，仅供学习参考。</p>`;
     if (G.phase === 'intro') panel.innerHTML = `
       ${stepHead(1, '看看发生了什么', '读一下情况，想好了就点下面的按钮。')}
       ${info() ? `<p class="scene-summary">${escapeHTML(named(info().summary))}</p><p class="need-line"><b>💡 提示</b> ${escapeHTML(named(info().need))}</p>` : ''}
