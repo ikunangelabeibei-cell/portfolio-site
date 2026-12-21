@@ -339,16 +339,16 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       <button class="w-dress" data-action="design"><span class="w-dress-ico" aria-hidden="true">👗</span><b>打扮我的宝宝</b><small>肤色 · 脸型 · 发型 · 衣服</small></button>
       ${button('打扮好了，开始练习 →','library','w-start')}`;
     if (G.phase === 'library') panel.innerHTML = `
-      <h2>今天想练点什么？</h2><p class="step-hint">先选孩子多大，再挑一种练法。</p>
+      <h2>选一个场景</h2><p class="step-hint">先选孩子的年龄，再点一个场景开始。</p>
       ${babyCard()}
       <p class="field-label">孩子多大？</p>
       <div class="age-toggle" role="tablist" aria-label="孩子的年龄">${AGES.map(id => { const s = stageInfo(id); return `<button role="tab" aria-selected="${id === stage}" data-age="${id}"><b>${escapeHTML(s.short)}</b><small>${escapeHTML(s.ages)}</small></button>`; }).join('')}</div>
       <section class="lib-sec own">
-        <p class="sec-title">说说你家的事</p>
-        <button class="menu-btn own-btn" data-action="custom-start"><span class="mi" aria-hidden="true">💬</span><b>最近哪件事让你犯了难？</b><small>把经过写下来，帮你看看怎么回应更好，每条建议都有研究依据</small></button>
+        <p class="sec-title">个性化练习</p>
+        <button class="menu-btn own-btn" data-action="custom-start"><span class="mi" aria-hidden="true">📝</span><b>用我家孩子的真实情况练习</b><small>写下你遇到的一件真实的事，获得有研究依据的分析和建议</small></button>
       </section>
       <section class="lib-sec">
-        <p class="sec-title">练练常见场景</p>
+        <p class="sec-title">常见场景练习</p>
         <div class="scene-grid">${sceneTiles()}</div>
       </section>
       ${theoryTag('场景按孩子所处的发展阶段设计：每个阶段有不同的核心成长任务，同一种回应在不同年龄的效果也不同。', ['erikson'])}
