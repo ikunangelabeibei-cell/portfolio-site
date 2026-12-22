@@ -1,3 +1,4 @@
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { STAGES, STYLES, LENSES, SCENARIOS, SOURCES, getLens, getVariant, checkpointDirection, imaginedPerspective, responseExplanation, repairSuggestion } from './parenting-model.js';
 import { SCENE_INFO, STAGE_INFO } from './scene-content.js';
 export { STAGES, SCENARIOS } from './parenting-model.js';
@@ -172,14 +173,32 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   const box=(w,h,d,c,x,y,z)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z);
   rug.material.color.set(selected.id==='bed'?'#c7c3e6':selected.id==='store'?'#c6d7df':'#bfe0d8');
   wall.material.color.set(selected.id==='bed'?'#d6dcf2':'#fdf1d2');
-  if(selected.id==='milk') {box(1.25,.12,.9,'#c89b79',1,.43,.45);box(.12,.45,.12,'#a77d5c',1,.2,.45);const cup=add(new THREE.CylinderGeometry(.1,.08,.25,24),'#f4a7b8',1,.61,.45);cup.rotation.z=1.3;const spill=add(new THREE.CircleGeometry(.34,32),'#fffaf0',1.2,.496,.45);spill.rotation.x=-Math.PI/2;}
-  if(selected.id==='bed') {box(1.4,.25,1.3,'#bea6cc',1,.15,.1);box(1.3,.12,1.2,'#e9deff',1,.34,.1);box(.8,.1,.35,'#fff9e9',1,.44,-.25);add(new THREE.SphereGeometry(.22,24,16),'#ffdc89',-1.5,1.6,-1.5);}
-  if(selected.id==='share' && ['toddler','preschool'].includes(stage)) {add(new THREE.SphereGeometry(.23,24,16),'#ce9b71',1,.32,.45);add(new THREE.SphereGeometry(.16,24,16),'#ce9b71',1,.63,.45);[-1,1].forEach(s=>add(new THREE.SphereGeometry(.08,16,12),'#ce9b71',1+s*.13,.77,.45));box(.65,.08,.4,'#8dabe0',1,.06,1);}
+  // Soft, rounded toys that sit on the rug beside the illustrated baby.
+  const soft=(w,h,d,c,x,y,z,r=.06)=>add(new RoundedBoxGeometry(w,h,d,5,Math.min(r,w/2.01,h/2.01,d/2.01)),c,x,y,z), ballAt=(r,c,x,y,z,sx=1,sy=1,sz=1)=>{const b=add(new THREE.SphereGeometry(r,36,24),c,x,y,z);b.scale.set(sx,sy,sz);return b;}, tube=(r1,r2,h,c,x,y,z)=>add(new THREE.CylinderGeometry(r1,r2,h,48),c,x,y,z);
+  if(selected.id==='milk') {
+    tube(.46,.46,.07,'#d9a46c',1.25,.34,.4);tube(.43,.43,.03,'#c08a55',1.25,.295,.4);[[-.27,.2],[.27,.2],[0,-.28]].forEach(([a,b])=>{tube(.045,.035,.3,'#c08a55',1.25+a,.15,.4+b);});
+    const cup=tube(.105,.085,.25,'#f0889f',1.12,.475,.34);cup.rotation.z=1.42;cup.rotation.y=.35;const rim=add(new THREE.TorusGeometry(.105,.014,12,48),'#ffd9e0',.995,.494,.385);rim.rotation.y=Math.PI/2+.35;rim.rotation.x=0;
+    const drip=ballAt(.07,'#fffaf0',1.33,.3,.84,.8,1.5,.35);drip.material.roughness=.25;const puddle=ballAt(.2,'#fffaf0',1.36,.008,.98,1.3,.06,.8);puddle.material.roughness=.25;
+    const spill=add(new THREE.SphereGeometry(.27,36,24).scale(1.15,.05,.95),'#fffaf0',1.28,.378,.5);spill.material.roughness=.25;}
+  if(selected.id==='bed') {
+    const pillow=ballAt(.42,'#cdbbe8',1.3,.15,.25,1.25,.38,.95);pillow.rotation.z=.05;const top=ballAt(.3,'#efe6fb',1.36,.31,.22,1.25,.36,.95);top.rotation.z=-.06;
+    const cover=soft(.46,.075,.36,'#5d86c6',1.02,.045,.92,.03);cover.rotation.y=.35;const pages=soft(.43,.05,.34,'#fff8e6',1.03,.047,.925,.012);pages.rotation.y=.35;const front=soft(.46,.02,.36,'#6f9ad8',1.02,.088,.92,.01);front.rotation.y=.35;
+    const moon=add(new THREE.TorusGeometry(.07,.024,12,32,Math.PI*1.25),'#ffe08a',1.02,.101,.92);moon.rotation.x=-Math.PI/2;moon.rotation.z=.9;
+    const lamp=ballAt(.15,'#ffe9ad',1.88,.2,.75);lamp.material.emissive.set('#ffcf6b');lamp.material.emissiveIntensity=.9;tube(.09,.11,.06,'#c08a55',1.88,.03,.75);}
+  if(selected.id==='share' && ['infant','toddler','preschool'].includes(stage)) {
+    const fur='#c58d5e',pale='#f0d3ae',X=1.55,Zt=.1;
+    ballAt(.23,fur,X,.25,Zt,1,1.05,.9);ballAt(.15,pale,X,.25,Zt+.11,1,1.1,.75);ballAt(.185,fur,X,.6,Zt,1.08,.98,1);ballAt(.075,pale,X,.55,Zt+.165,1.15,.9,.8);ballAt(.026,'#4a2d1c',X,.575,Zt+.228,1.3,.9,.8);
+    [-1,1].forEach(q=>{ballAt(.07,fur,X+q*.145,.755,Zt,1,1,.7);ballAt(.043,pale,X+q*.145,.755,Zt+.035,1,1,.6);ballAt(.02,'#2f1c12',X+q*.07,.625,Zt+.17);const arm=ballAt(.085,fur,X+q*.23,.33,Zt+.07,.8,1.35,.8);arm.rotation.z=q*.6;ballAt(.1,fur,X+q*.15,.09,Zt+.2,.95,.9,1.25);ballAt(.06,pale,X+q*.15,.095,Zt+.31,1,1,.4);});
+    soft(.62,.1,.32,'#4f7fc0',1.02,.17,.92,.04);soft(.36,.2,.32,'#f2b84b',.9,.31,.92,.05);soft(.21,.29,.31,'#e8705a',1.23,.34,.92,.06);soft(.015,.12,.22,'#cfe8f7',1.337,.39,.92,.006);
+    [.84,1.2].forEach(wx=>[.77,1.08].forEach(wz=>{const wheel=tube(.095,.095,.07,'#4b3a33',wx,.095,wz);wheel.rotation.x=Math.PI/2;const hub=tube(.042,.042,.078,'#f7e3bf',wx,.095,wz);hub.rotation.x=Math.PI/2;}));}
   if(selected.id==='share' && stage==='school') {box(1.2,.08,.9,'#c89b79',1,.32,.4);box(.35,.3,.35,'#8dabe0',.8,.51,.4);box(.3,.22,.3,'#efb98d',1.2,.47,.4);}
   if(selected.id==='share' && stage==='teen') {box(.65,.8,.1,'#8dabe0',1,.75,.2);const sleeve=box(.55,.25,.1,'#8dabe0',.5,1,.2);sleeve.rotation.z=.4;const other=box(.55,.25,.1,'#8dabe0',1.5,1,.2);other.rotation.z=-.4;}
   if(selected.id==='bed' && stage==='teen') {box(.17,.3,.03,'#394655',1,.55,.8);box(.13,.24,.01,'#9fd3ed',1,.55,.82);}
   if(selected.id==='bed' && stage==='school') {box(.48,.33,.02,'#fffaf0',1,.56,.8);}
-  if(selected.id==='store') {[-1,0,1].forEach(i=>{box(3,.1,.6,'#a0b8c0',.4,.6+i*.45,-1.6);for(let j=0;j<5;j++)box(.25,.3,.25,['#efb98d','#a8c9a7','#f5dc9b'][j%3],-.7+j*.5,.81+i*.45,-1.6);});box(.8,.4,.5,'#8eacb9',1.1,.3,.7);}
+  if(selected.id==='store') {
+    const X=1.45,Zt=.35;soft(.8,.05,.54,'#d8574b',X,.05,Zt,.025);[-1,1].forEach(q=>{for(let i=0;i<7;i++)soft(.05,.3,.03,'#e8705a',X-.36+i*.12,.2,Zt+q*.26,.012);for(let i=0;i<5;i++)soft(.03,.3,.05,'#e8705a',X+q*.39,.2,Zt-.2+i*.1,.012);soft(.86,.05,.045,'#c94a40',X,.36,Zt+q*.265,.02);soft(.045,.05,.57,'#c94a40',X+q*.405,.36,Zt,.02);});
+    const h=add(new THREE.TorusGeometry(.36,.02,12,48,Math.PI),'#c94a40',X,.37,Zt);h.scale.y=.75;soft(.22,.34,.14,'#fff4dc',X-.2,.3,Zt,.03);ballAt(.11,'#e85d4a',X+.12,.36,Zt-.04);ballAt(.1,'#f3a63c',X+.27,.35,Zt+.05);
+    const bag=soft(.32,.4,.13,'#ffb938',.98,.23,.95,.06);bag.rotation.set(-.12,.18,-.06);const strip=soft(.325,.13,.137,'#7cc46b',.98,.25,.953,.05);strip.rotation.copy(bag.rotation);const star=ballAt(.05,'#fff7e0',.995,.255,1.025,1,1,.35);star.rotation.copy(bag.rotation);const seal=soft(.34,.045,.05,'#e8705a',1.0,.44,.925,.015);seal.rotation.copy(bag.rotation);}
  }
 
   const speech = () => moment().speech;
@@ -517,7 +536,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       const t = targets(W);
       const k = 1 - Math.exp(-dt * 3);
       for (const key in emo) emo[key] += (t[key] - emo[key]) * k;
-      return ['intro','choose','react','analysis','custom-choose','custom-react','custom-analysis'].includes(G.phase) ? { ...emo, hand: selected.id === 'milk' ? 'wipe' : 'pat' } : null;
+      return ['intro','choose','react','analysis','custom-choose','custom-react','custom-analysis'].includes(G.phase) ? { ...emo, scene: G.phase.startsWith('custom-') ? 'own' : selected.id } : null;
     },
     update(t,W) {
       if (lastPhase !== G.phase) render();
@@ -558,8 +577,8 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       const beat = beats[Math.min(beats.length - 1, Math.floor((W - introAt - 0.2) / 1.8))];
       if (caption.textContent !== (beat || '')) caption.textContent = beat || '';
       caption.classList.toggle('show', !!beat && W - introAt > 0.2);
-      props.visible = ['welcome','library','intro','choose','react','analysis','summary'].includes(G.phase) && selected.id !== 'tower';
-      blocks.forEach(block => { block.visible = ['welcome','library','intro','choose','react','analysis'].includes(G.phase) && selected.id === 'tower'; });
+      props.visible = ['intro','choose','react','analysis'].includes(G.phase) && selected.id !== 'tower';
+      blocks.forEach(block => { block.visible = ['intro','choose','react','analysis'].includes(G.phase) && selected.id === 'tower'; });
       if (selected.id === 'milk' && props.visible && ['react','analysis'].includes(G.phase) && ['level1','level2'].includes(active()?.approach)) props.children.at(-1).scale.setScalar(Math.max(.15,1-(W-G.pickAt)*.15));
       else if (selected.id === 'milk' && props.children.length) props.children.at(-1).scale.setScalar(1);
     } };

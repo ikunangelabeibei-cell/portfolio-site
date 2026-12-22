@@ -367,3 +367,21 @@ html,body { background:#efe3cf; }
 .own-btn { margin:0 !important; background:#fff !important; }
 .own-btn .mi { background:#fde0c2 !important; }
 .own-btn b { font-size:17px; }
+
+/* ===== Illustrated room and baby ===== */
+#stage { position:fixed; inset:0; overflow:hidden; background:#efe3cf; pointer-events:none; }
+#stage > * { position:absolute; left:0; top:0; transform-origin:0 0; }
+.st-room { max-width:none; user-select:none; }
+.st-store { opacity:0; transition:opacity .5s; }
+#stage.store .st-store { opacity:1; }
+.st-shadow { border-radius:50%; background:radial-gradient(closest-side, rgba(92,58,30,.42), rgba(92,58,30,.2) 60%, transparent); }
+.st-baby canvas { position:absolute; inset:0; width:100%; height:100%; }
+.st-night { inset:0; background:linear-gradient(#5262a8,#8d82bd); mix-blend-mode:multiply; opacity:0; transition:opacity .6s; }
+#stage.night .st-night { opacity:.42; }
+body:is([data-phase="research"],[data-phase="journal"],[data-phase="custom-intake"],[data-phase="custom-loading"],[data-phase="custom-confirm"],[data-phase="custom-error"]) #stage { filter:blur(3px) saturate(.8); }
+@media (max-width:700px) {
+  #stage { background:#d8bd9c; }
+  body:is([data-phase="choose"],[data-phase="react"]) #hud { display:none; }   /* the panel already shows the round */
+  body:is([data-phase="choose"],[data-phase="react"],[data-phase="custom-choose"]) #bubble.bubble { top:calc(var(--header) + 4px) !important; }
+  body[data-phase="create"] #bubble.bubble { top:calc(var(--header) + 24px) !important; right:auto !important; max-width:34vw; font-size:15px !important; padding:10px 14px !important; }
+}

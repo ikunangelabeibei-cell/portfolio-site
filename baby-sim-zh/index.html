@@ -352,9 +352,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=Noto+Serif+SC:wght@500;600&family=Figtree:wght@400;500;700&family=Baloo+2:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="simulator-ui.css?v=1797896367">
-<link rel="stylesheet" href="custom-ui.css?v=1797896367">
-<link rel="stylesheet" href="pro-theme.css?v=1797896367">
+<link rel="stylesheet" href="simulator-ui.css?v=1797981686">
+<link rel="stylesheet" href="custom-ui.css?v=1797981686">
+<link rel="stylesheet" href="pro-theme.css?v=1797981686">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -475,7 +475,8 @@
 
 <script type="module">
 history.scrollRestoration = "manual";
-import { createPractice } from './practice.js?v=1797896367';
+import { createPractice } from './practice.js?v=1797981686';
+import { createStage } from './stage2d.js?v=1797981686';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -492,7 +493,7 @@ const pulse = (t, a, b, f = 0.4) => smooth(a, a + f, t) * (1 - smooth(b - f, b, 
 
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -502,8 +503,6 @@ renderer.toneMappingExposure = 0.92;
 
 const scene = new THREE.Scene();
 const bgWarm = new THREE.Color('#d9eaf7'), bgCool = new THREE.Color('#9fa9bd');
-scene.background = bgWarm.clone();
-scene.fog = new THREE.Fog(bgWarm.clone(), 9, 18);
 
 const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 60);
 
@@ -1020,6 +1019,13 @@ const parentHand = new THREE.Group(); scene.add(parentHand);
 }
 const handAway = new THREE.Vector3(2.8, 1.9, 2.2), handGoal = new THREE.Vector3();
 
+// The baby and the room are illustrations now (stage2d.js). This canvas only draws the props, with a soft shadow on the rug.
+for (const o of scene.children) if (!o.isLight && !blocks.includes(o)) o.visible = false;
+const propShadow = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({ color: '#6b4426', opacity: 0.22 }));
+propShadow.rotation.x = -Math.PI / 2; propShadow.receiveShadow = true; scene.add(propShadow);
+key.intensity = 1.7;
+const stage = createStage(canvas);
+
 // ---------- UI ----------
 const $ = id => document.getElementById(id);
 const ui = {
@@ -1030,7 +1036,19 @@ const ui = {
   h1: $('h1'), sc0: $('sc0'), insight: $('insight'), saved: $('saved'), creator: $('creator'), startBtn: $('startBtn'),
 };
 // the baby's look, edited live by the player
-const live = { tab: 'gender', gender: 0, face: 0, hair: 0, outfit: 0, hairColor: 0, skin: 0.5 };
+const live = { tab: 'gender', gender: 0, face: 0, hair: 0, outfit: 0, hairColor: 0, skin: 1 / 6 };
+const LOOK_KEY = 'baby-sim-look-zh'; let lookSaved = '';
+try {
+  const saved = JSON.parse(localStorage.getItem(LOOK_KEY));
+  for (const k of ['gender', 'face', 'hair', 'outfit']) if (OPTIONS[k][saved[k]]) live[k] = saved[k];
+  if (HAIR_COLORS[saved.hairColor]) live.hairColor = saved.hairColor;
+  if (saved.skin >= 0 && saved.skin <= 1) live.skin = saved.skin;
+} catch {}
+function dress() {   // redraw the baby and remember the look whenever a choice changes
+  const { tab, ...look } = live, now = JSON.stringify(look); if (now === lookSaved) return;
+  lookSaved = now; try { localStorage.setItem(LOOK_KEY, now); } catch {}
+  stage.dress(OPTIONS, live, HAIR_COLORS, skinIndex(live.skin));
+}
 let popAt = -99;   // wall-clock moment of the last edit (drives the little "pop")
 let W = 0;         // wall clock (idle motion), separate from the story clock
 
@@ -1324,6 +1342,7 @@ function update(t, W, dt) {
   let ohNo = pulse(t, 6.6, 8.0, 0.3);
   let talk = pulse(t, 8.0, 10.9, 0.2) + pulse(t, 23.5, 25.0, 0.2);
   let sob = sadW * pulse(t, 15.0, 22.5, 0.6);
+  dress();
   // In a practice scene the child's feelings follow the visitor's responses rather than the fixed timeline.
   // The opening (t < 11.5) keeps its own animation and blends with the scene's starting mood.
   const emo = practice.emotion(W, dt);
@@ -1339,184 +1358,14 @@ function update(t, W, dt) {
   const hello = pulse(t, -INTRO + 3.4, -INTRO + 6.2, 0.4);
   const reach = smooth(3.8, 5.2, t) * (1 - smooth(6.0, 6.7, t)), tap = pulse(t, 5.4, 5.9, 0.2);
 
-  // camera
-  // The reaction zoom is gentle so the child's head and the speech bubble stay in frame.
-  const close = (sadW * 0.9 + pulse(t, 26.4, 28.2, 0.5) * 0.55) * 0.5;
-  const narrow = renderer.domElement.clientWidth <= 700;
-  G.rcam += ((G.phase === 'reflect' ? 1 : 0) - G.rcam) * (1 - Math.exp(-dt * 2.2));
-  const reflectCam = G.rcam;
-  if (t < 0) {
-    camera.position.lerpVectors(camStart, camCreator, smooth(-INTRO, -INTRO + 4, t));
-    tmp.copy(tgtCreator);
-  } else {
-    const k = smooth(0, 3.5, t);
-    camera.position.lerpVectors(camCreator, camBase, k).lerp(camClose, close);
-    tmp.lerpVectors(tgtCreator, tgtBase, k).lerp(tgtClose, close);
-  }
-  camera.position.lerp(camReflect, reflectCam); tmp.lerp(tgtReflect, reflectCam);
-  if (emo) { camera.position.lerp(camClose, emo.push * 0.6); tmp.lerp(tgtClose, emo.push * 0.4); }   // slow push-in during the scene
-  camera.position.x += Math.sin(W * 0.35) * 0.12;
-  camera.position.y += Math.sin(W * 0.27) * 0.04;
-  // On phones the dialogue tray covers the lower half, so step back and lift the child into the top of the frame.
-  if (narrow && G.phase !== 'title') { camera.position.z += 2.8; camera.position.y += 0.3; tmp.y -= 1.25; tmp.x -= 0.75; }
-  else if (G.phase === 'create') tmp.x -= 1.9;
-  else if (G.phase !== 'title') tmp.x -= 0.65;
-  camera.lookAt(tmp);
-
-  // lighting mood
-  key.intensity = lerp(2.2, 0.9, sadW) + 0.3 * happyW;
-  hemi.color.copy(hemiWarm).lerp(hemiCool, sadW);
-  scene.background.copy(bgWarm).lerp(bgCool, sadW * 0.8);
-  scene.fog.color.copy(scene.background);
-
-  applyLook(live);
-  const pop = pulse(W, popAt, popAt + 0.5, 0.2);
-  const turntable = smooth(-INTRO + 3, -INTRO + 5, t) * (1 - smooth(-1.5, 0, t));
-
-  // body: breathing, hops, lean, sway
-  const br = Math.sin(W * 2.3) + sob * 0.8 * Math.sin(W * 11);
-  torso.scale.set(1 + 0.012 * br, 1 + 0.018 * br, 0.9 * (1 + 0.014 * br));
-  const hop = Math.abs(Math.sin(W * 6.5)) * 0.06 * happyW * (1 - watchRestack * 0.6) * (1 - cheer * 0.5)
-    + 0.09 * surprise + cheer * Math.abs(Math.sin(W * 8)) * 0.06 + pop * 0.05;
-  bodyPivot.position.y = spring('hop', hop, dt, 320, 16);
-  const vel = springs.hop.v;
-  bodyPivot.scale.set(1 - 0.03 * clamp(vel, -1, 1), 1 + 0.05 * clamp(vel, -1, 1), 1 - 0.03 * clamp(vel, -1, 1));   // squash & stretch
-  bodyPivot.rotation.x = spring('lean', 0.14 * reach + 0.1 * sadW + 0.06 * worried + wob(W * 0.4, 1) * 0.02, dt, 60, 12);
-  bodyPivot.rotation.z = spring('sway', wob(W * 0.5, 2) * 0.035 + happyW * Math.sin(W * 4) * 0.05 * (1 - watchRestack), dt, 60, 12);
-  baby.rotation.y = spring('turn', -0.35 * sadW + 0.2 * watchRestack * happyW + Math.sin(W * 0.9) * 0.45 * turntable, dt, 40, 11);
-
-  // where is she looking?
-  scene.updateMatrixWorld();
-  head.getWorldPosition(headPos);
-  const sac = Math.floor(W / 1.1);
-  gaze.copy(camera.position);
-  gaze.x += (rand(sac) - 0.5) * 0.5; gaze.y += (rand(sac + 99) - 0.5) * 0.3;
-  gaze.lerp(towerTop, lookTower);
-  gaze.lerp(blocks[2].position, pulse(t, 6.0, 7.2, 0.15));
-  gaze.lerp(sadLook, sadW * (0.7 + 0.3 * Math.sin(W * 0.7)));
-  if (watchRestack > 0) gaze.lerp(blocks[clamp(Math.floor((t - RESTACK) / 1.3), 0, 2)].position, watchRestack * happyW * 0.9);
-  if (t < 0) gaze.lerp(panelLook, 0.6 * pulse(((W % 5) + 5) % 5, 2.5, 4.0, 0.3) * (1 - hello));
-
-  // head follows the eyes with a soft lag
-  v2.copy(gaze); bodyPivot.worldToLocal(v2); v2.sub(head.position);
-  const yaw = Math.atan2(v2.x, v2.z), pitch = -Math.atan2(v2.y, Math.hypot(v2.x, v2.z));
-  const hx = clamp(pitch * 0.4, -0.25, 0.2) + 0.14 * sadW + 0.1 * ohNo - 0.1 * cheer
-    + Math.sin(W * 12) * 0.05 * happyW * (1 - watchRestack) + talk * Math.sin(W * 7) * 0.04;
-  const hy = clamp(yaw * 0.55, -0.6, 0.6);
-  const hz = 0.14 * worried + 0.12 * sadW + wob(W * 0.6, 3) * 0.05 + Math.sin(W * 5) * 0.1 * happyW * (1 - watchRestack) + 0.12 * hello * Math.sin(W * 3);
-  head.rotation.set(spring('hx', hx, dt, 70, 10), spring('hy', hy, dt, 60, 10), spring('hz', hz, dt, 70, 10));
-
-  // eyes, lids, brows
-  scene.updateMatrixWorld();
-  const blink = blinkAmount(W);
-  for (const s of [-1, 1]) {
-    const E = eyes[s];
-    v2.copy(gaze); E.socket.worldToLocal(v2);
-    const ey = clamp(Math.atan2(v2.x, v2.z), -0.5, 0.5), ex = clamp(-Math.atan2(v2.y, Math.hypot(v2.x, v2.z)), -0.35, 0.4);
-    E.ball.rotation.set(spring('ex' + s, ex, dt, 500, 34), spring('ey' + s, ey, dt, 500, 34), 0);
-    const squint = happyW * (1 - watchRestack) * (0.75 + 0.25 * Math.abs(Math.sin(W * 8)));
-    let up = -1.0;
-    up = lerp(up, -1.35, surprise); up = lerp(up, -0.85, worried); up = lerp(up, -0.45, sadW); up = lerp(up, -1.05, squint);
-    up = lerp(up, -1.2, happyW * watchRestack);   // wide, curious eyes while watching
-    up += E.ball.rotation.x * 0.35;
-    E.upper.rotation.x = lerp(up, 1.5, blink);
-    let lo = 1.25; lo = lerp(lo, 0.25, squint); lo = lerp(lo, 0.85, sob * 0.6);
-    E.lower.rotation.x = lo;
-    brows[s].rotation.z = -s * (0.06 + 0.3 * worried + 0.5 * sadW + 0.12 * happyW);
-    brows[s].position.y = brows[s].userData.y + 0.035 * surprise + 0.035 * happyW - 0.01 * sadW;
-  }
-
-  // mouth: talk, gasp, cry, laugh
-  let curve = -0.55, open = 0, wide = 1;
-  curve = lerp(curve, 0.15, worried); curve = lerp(curve, 0.9, sadW); curve = lerp(curve, -1.2, happyW);
-  open += talk * (0.2 + 0.3 * Math.abs(Math.sin(W * 9.3)) * Math.abs(Math.sin(W * 3.1 + 1)));
-  const gasp = Math.min(1, surprise + ohNo * 0.6);
-  open = lerp(open, 0.6, gasp); wide = lerp(wide, 0.65, gasp);
-  open = lerp(open, 0.35 + 0.15 * Math.sin(W * 19), sob);
-  open = lerp(open, 0.5 + 0.28 * Math.abs(Math.sin(W * 8)), happyW * (1 - watchRestack * 0.3));
-  lipArc.visible = open < 0.18;
-  lipArc.scale.set(1 + 0.2 * happyW, Math.abs(curve) < 0.15 ? (curve < 0 ? -0.15 : 0.15) : curve, 1);
-  const w = (0.075 + 0.025 * happyW + 0.015 * sob) * wide;
-  cavity.visible = tongue.visible = open >= 0.02;
-  cavity.scale.set(w, 0.085 * open + 0.001, 0.02);
-  cavity.position.y = (curve < 0 ? -0.012 : 0.006) * Math.abs(curve);
-  tongue.scale.set(w * 0.6, 0.04 * open + 0.001, 0.021);
-  tongue.position.set(0, cavity.position.y - 0.045 * open, 0.002);
-  for (const c of cheeks) { c.position.y += 0.022 * happyW; c.scale.multiplyScalar(1 + 0.18 * happyW + 0.1 * sob); }
-
-  // arms: every pose is a target; springs make the motion overshoot and settle
-  const clapOpen = 0.5 + 0.5 * Math.sin(W * 15);
-  for (const s of [-1, 1]) {
-    const n = wob(W * 0.9, s * 3);
-    let sx = -0.35 + n * 0.05, sz = 0.28, el = -0.95 + n * 0.08;
-    const L = (wt, x, z, e) => { sx = lerp(sx, x, wt); sz = lerp(sz, z, wt); el = lerp(el, e, wt); };
-    if (s > 0) L(hello, -0.3, 2.3, -0.5 + 0.45 * Math.sin(W * 11));          // waves hi
-    L(worried * (1 - ohNo), -0.95, -0.28, -1.1);                              // hands together, asking
-    if (s > 0) L(reach, -1.15 - 0.2 * tap, 0.75, -0.15);                      // reaches for the tower
-    L(surprise, -0.8, 1.2, -0.9);                                             // startle
-    L(ohNo, -1.5, -0.3, -2.15);                                               // hands to mouth
-    if (s > 0) L(sob, -1.7 + 0.12 * Math.sin(W * 9), 0.05, -2.2);             // rubs her eye
-    else L(sob, -0.2, 0.12, -0.45);                                           // other arm limp
-    const clapW = happyW * (1 - watchRestack) * (1 - cheer);
-    L(clapW, -1.15, -0.38 + 0.5 * clapOpen, -0.9);                            // claps
-    const pointW = happyW * watchRestack * (1 - cheer);
-    if (s > 0) L(pointW, -1.2 + 0.1 * Math.sin(W * 6), 0.85, -0.25);          // points at the blocks
-    else L(pointW, -0.9, 0.45 + 0.2 * Math.sin(W * 7), -1.1);
-    L(cheer, -0.3, 2.35 + 0.15 * Math.sin(W * 12 + s), -0.35);                // "yay!"
-    const A = arms[s];
-    A.shoulder.rotation.set(spring('sx' + s, sx, dt, 90, 11), 0, s * spring('sz' + s, sz, dt, 90, 11));
-    A.elbow.rotation.x = spring('el' + s, el, dt, 110, 12);
-    A.hand.rotation.set(0.25 + 0.12 * n, 0, s * 0.1 * wob(W * 1.3, s));
-  }
-
-  // legs: happy kicks, startle kick, idle toe wiggle
-  for (const s of [-1, 1]) {
-    const k = happyW * (0.5 + 0.5 * Math.sin(W * 10 + s * 1.9)) * (1 - watchRestack * 0.5) + surprise * 0.8
-      + cheer * 0.5 * (0.5 + 0.5 * Math.sin(W * 12 + s));
-    const Lg = legs[s];
-    Lg.hip.rotation.x = spring('hip' + s, -0.05 - 0.35 * k + wob(W * 0.7, s * 5) * 0.03, dt, 120, 12);
-    Lg.knee.rotation.x = spring('knee' + s, 0.55 - 0.45 * k, dt, 120, 12);
-    Lg.foot.rotation.x = -0.7 + 0.15 * Math.sin(W * 1.3 + s * 2);
-  }
-
-  // hair and bow lag behind head motion
-  const hairX = spring('hairx', head.rotation.x, dt, 45, 5), hairZ = spring('hairz', head.rotation.z, dt, 45, 5);
-  const hairY = spring('hairy', bodyPivot.position.y, dt, 90, 6);
-  hairRoot.rotation.set((hairX - head.rotation.x) * 0.5, 0, (hairZ - head.rotation.z) * 0.5);
-  hairRoot.position.y = clamp((hairY - bodyPivot.position.y) * 0.35, -0.02, 0.02);
-
-  tears.forEach((tear, i) => {
-    const s = i ? -1 : 1, c = (((W) + i * 0.7) % 1.4 + 1.4) % 1.4 / 1.4;
-    tear.position.copy(onFace(s * lerp(0.36, 0.47, c), lerp(-0.06, -0.55, c), lerp(0.93, 0.76, c), faceParams, 0.02));
-    tear.material.opacity = emo ? Math.sin(Math.PI * c) * sob * 0.9 : within(t, 16, 22.4) ? Math.sin(Math.PI * c) * sadW * 0.9 : 0;
-    tear.scale.setScalar(0.7 + 0.5 * Math.min(1, c * 4)); tear.scale.y *= 1.35;
-  });
+  stage.update({ phase: G.phase, emo, t, dt, bubble: ui.bubble });
 
   blocks.forEach((b, i) => { poseBlock(i, t); if (t < 0) b.scale.setScalar(Math.max(0.001, smooth(-1.2, -0.2, t))); });
 
-  scene.updateMatrixWorld();
-  head.getWorldPosition(headPos);
-  hearts.forEach((h, i) => {
-    const life = (W * 0.45 + i / hearts.length) % 1;
-    h.position.set(headPos.x + Math.sin(i * 2.1) * 0.75, headPos.y + 0.2 + life * 1.3, headPos.z + 0.2);
-    h.material.opacity = Math.max(0, Math.sin(Math.PI * life) * happyW);
-    h.scale.setScalar(0.2 + 0.05 * Math.sin(W * 5 + i));
-  });
-
-  const reachIn = emo ? spring('hand', emo.comfort, dt, 30, 9) : 0;
-  parentHand.visible = reachIn > 0.02;
-  if (parentHand.visible) {
-    if (emo.hand === 'wipe') handGoal.set(1.15 + Math.sin(W * 3.2) * 0.18, 0.58, 0.5);                       // wipes the spill
-    else handGoal.set(headPos.x + 0.42, headPos.y - 0.42 + Math.abs(Math.sin(W * 3)) * 0.04, headPos.z + 0.22);   // gentle pat on the shoulder
-    parentHand.position.lerpVectors(handAway, handGoal, clamp(reachIn));
-  }
-
-  // speech bubble follows the head
-  tmp.set(headPos.x - 0.6, headPos.y + 0.55, headPos.z).project(camera);
-  const bw = ui.bubble.offsetWidth, bh = ui.bubble.offsetHeight;
-  const viewport = renderer.domElement.getBoundingClientRect();
-  ui.bubble.style.left = viewport.left + clamp((tmp.x + 1) / 2 * viewport.width, bw * 0.85 + 16, viewport.width - bw * 0.15 - 16) + 'px';
-  ui.bubble.style.top = viewport.top + clamp((1 - tmp.y) / 2 * viewport.height, bh + 90, viewport.height) + 'px';
+  // speech bubble follows the baby's head
+  const bw = ui.bubble.offsetWidth, bh = ui.bubble.offsetHeight, R = stage.rect, headAt = stage.baby.head;
+  ui.bubble.style.left = clamp(R.x + (headAt.x - 0.02) * R.s, bw * 0.85 + 16, innerWidth - bw * 0.15 - 16) + 'px';
+  ui.bubble.style.top = clamp(R.y + headAt.y * R.s - 6, bh + 78, innerHeight) + 'px';
 
   practice.update(t, W);
   if (G.phase === 'create' && document.activeElement !== wrName) { const saved = localStorage.getItem('baby-sim-name-zh') ? practice.getName() : ''; if (wrName.value !== saved) wrName.value = saved; }
@@ -1535,13 +1384,7 @@ addEventListener('keydown', e => {
   }
 });
 
-function resize() {
-  const {width,height} = renderer.domElement.getBoundingClientRect();
-  renderer.setSize(Math.max(1,width), Math.max(1,height), false);
-  camera.aspect = width / Math.max(1,height);
-  camera.fov = camera.aspect < 1 ? 58 : 35;
-  camera.updateProjectionMatrix();
-}
+function resize() { renderer.setSize(innerWidth, innerHeight, false); }
 addEventListener('resize', resize);
 new ResizeObserver(resize).observe(renderer.domElement); resize();
 
@@ -1549,8 +1392,9 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   W += dt; stepPlan(dt);
   update(s, W, dt);
+  stage.aim(camera, innerWidth, innerHeight);
   renderer.render(scene, camera);
-  if (!loaded) { loaded = true; document.getElementById('loading').hidden = true; }
+  if (!loaded && stage.baby.ready) { loaded = true; document.getElementById('loading').hidden = true; }
   requestAnimationFrame(frame);
 }
 let loaded = false;
