@@ -469,3 +469,13 @@ body:is([data-phase="choose"],[data-phase="react"]) #recap { left:98px; }   /* b
 #practice .stylepill { background:var(--pill,#8b7d83) !important; color:#fff !important; border-color:transparent !important; }
 #practice .glance-table .stylepill,#practice .type-row .stylepill { opacity:1; }
 #practice .compare-row { display:flex !important; flex-direction:column; gap:12px; overflow:visible; } #practice .compare-card { width:auto !important; min-width:0 !important; max-width:none !important; flex:none; }
+
+/* 返回 / 退出 on every page, and the note before a choice */
+#appHeader { justify-content:flex-start; gap:10px; } #appHeader .header-actions { margin-left:auto; }
+.page-nav { display:flex; gap:8px; } .page-nav[hidden],.page-nav button[hidden],#restartBtn { display:none !important; }
+.page-nav button { height:44px; padding:0 16px; background:#fff8ec; color:var(--ink); border:2px solid var(--rim); border-radius:999px; box-shadow:0 3px 0 #c9a46a; font:700 15px/1 var(--body); white-space:nowrap; cursor:pointer; }
+.page-nav button:hover { background:#fde9c8; }
+body:is([data-phase="choose"],[data-phase="react"]) #recap { left:16px; }
+#practice .honest-note { margin:4px 0 14px; font:600 15px/1.6 var(--body); color:#c0261c; }
+#practice .honest-note small { display:block; font-size:12.5px; font-weight:500; line-height:1.5; color:#a5392f; }
+@media (max-width:700px) { body[data-nav] #appHeader .brand span { display:none; } .page-nav { gap:6px; } .page-nav button { height:40px; padding:0 12px; font-size:14px; } #practice .honest-note { font-size:14px; } }

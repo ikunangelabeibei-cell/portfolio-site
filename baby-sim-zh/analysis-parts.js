@@ -27,5 +27,7 @@ export function toggleTypes(button) {
   panel.hidden = !open; button.setAttribute('aria-expanded', String(open));
   button.textContent = open ? '收起五种类型 ▴' : 'MAPS 框架：点这里看五种类型 ▾';
 }
+// Said wherever a parent is asked for their own reaction. Keep it true: nothing is stored on a server, but answers do go to the AI.
+export const honestNote = (verb = '选') => `<p class="honest-note">❗ 请按你平时的真实反应来${verb}。没有对错，不用担心影响自己的形象。<br>🔒 你的回答会保密：记录只存在你自己的浏览器里，我们不收集，也不会公开。<small>回答会交给 AI 来写后面的内容，请不要写真实姓名、地址等信息。</small></p>`;
 export const lead = items => `<ul class="lead">${items.map(([e, t]) => `<li><span aria-hidden="true">${e}</span>${t}</li>`).join('')}</ul>`;
 export const basis = html => `<details class="basis"><summary>📚 研究依据</summary>${html}</details>`;

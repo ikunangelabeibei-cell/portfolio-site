@@ -1,10 +1,10 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { STAGES, STYLES, LENSES, SCENARIOS, SOURCES, getLens, getVariant, checkpointDirection, imaginedPerspective, responseExplanation, repairSuggestion } from './parenting-model.js';
-import { SCENE_INFO, STAGE_INFO, openingMoods, opener, ON_SCREEN } from './scene-content.js?v=1798004220';
+import { SCENE_INFO, STAGE_INFO, openingMoods, opener, ON_SCREEN } from './scene-content.js?v=1798005266';
 export { STAGES, SCENARIOS } from './parenting-model.js';
-import { createCustomMode } from './custom-ui.js?v=1798004220';
-import { LEVEL_SHORT, bullets, typesButton, typesPanel, toggleTypes, lead, basis } from './analysis-parts.js?v=1798004220';
-import { judgeOwnWords, makeNextRound } from './custom-scenario.js?v=1798004220';
+import { createCustomMode } from './custom-ui.js?v=1798005266';
+import { LEVEL_SHORT, bullets, typesButton, typesPanel, toggleTypes, lead, basis, honestNote } from './analysis-parts.js?v=1798005266';
+import { judgeOwnWords, makeNextRound } from './custom-scenario.js?v=1798005266';
 import { theoryTag, FRAMEWORKS } from './evidence.js';
 import { THEORY_IDS } from './theory-library.js';
 
@@ -100,13 +100,15 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   const talkBox = document.createElement('section'); talkBox.id = 'talk'; talkBox.hidden = true; talkBox.setAttribute('aria-label', '对话');
   const recapBox = document.createElement('aside'); recapBox.id = 'recap'; recapBox.hidden = true; recapBox.setAttribute('aria-label', '刚才发生的事');
   let talk = null;
-  const startTalk = (phase, lines) => { talk = { phase, lines, i: 0 }; };
+  const talks = {};   // the lines of each round, so 返回 can show them again
+  const startTalk = (phase, lines) => { talk = { phase, lines, i: 0 }; talks[custom.isCustom(phase) ? 'custom' : round] = lines; };
+  const reopenTalk = (phase, key) => { if (!talks[key]) return false; talk = { phase, lines: talks[key], i: talks[key].length - 1 }; G.phase = phase; G.chosen = null; render(); return true; };
   const talking = () => !!talk && talk.phase === G.phase;
   document.getElementById('ui').append(hud, youBubble, burst, talkBox, recapBox);
   let burstShownFor = -1;
   const header = document.createElement('header');
   header.id = 'appHeader';
-  header.innerHTML = `<a class="brand" href="#" aria-label="宝宝模拟器首页"><i aria-hidden="true"></i><span>宝宝模拟器</span></a><nav class="header-actions">
+  header.innerHTML = `<a class="brand" href="#" aria-label="宝宝模拟器首页"><i aria-hidden="true"></i><span>宝宝模拟器</span></a><nav class="page-nav" aria-label="返回和退出" hidden><button data-nav="back">← 返回</button><button data-nav="exit">退出</button></nav><nav class="header-actions">
     <button data-nav="library" id="libraryBtn" class="icon-btn" hidden aria-label="全部场景">${ICON.grid}</button>
     <button data-nav="sound" class="icon-btn" hidden aria-label="打开声音">${ICON.soundOff}</button>
     <button data-nav="journal" class="memory-btn" aria-label="回忆：所有练习记录">${ICON.book}<span>回忆</span></button></nav>`;
@@ -220,7 +222,38 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   }
   let designFrom = 'library';
   const welcome = () => goTo('welcome');
-  const library = () => goTo('library');
+  const library = () => { custom.stop(); talk = null; goTo('library'); };
+  // 返回: one step back from any page.
+  let journalFrom = 'library';
+  const reviseAnswer = () => { history.length = round; comparing = false; customOpen = false; G.chosen = null; G.phase = 'choose'; run(['jump', 11.6]); render(); };
+  function goBack() {
+    const p = G.phase;
+    if (p === 'create') return designFrom === 'welcome' ? welcome() : library();
+    if (p === 'library') return welcome();
+    if (p === 'journal') { G.phase = journalFrom; return render(); }
+    if (p === 'research') { if (G.chosen && history[round]) { G.phase = 'analysis'; return render(); } return library(); }
+    if (talking() && talk.i > 0) {
+      talk.i--;
+      if (p === 'intro' && talk.i === 0 && towerFalls()) run(['jump', -1.6], ['play', TOWER_FALL]);
+      return renderTalk();
+    }
+    if (custom.isCustom(p)) {
+      if (p === 'custom-choose' && !talking() && reopenTalk(p, 'custom')) return;
+      talk = null;
+      return custom.back() || library();
+    }
+    if (talking()) {
+      talk = null;
+      if (!round) return library();
+      upcoming = Promise.resolve(story[round]); round--;   // the next part is already written, so keep it
+      G.chosen = { style: 'dis' }; G.phase = 'analysis'; return render();
+    }
+    if (p === 'choose') { if (customOpen) { customOpen = false; return render(); } return reopenTalk(round ? 'choose' : 'intro', round) || library(); }
+    if (p === 'react') return reviseAnswer();
+    if (p === 'analysis') { if (comparing) comparing = false; else G.phase = 'react'; return render(); }
+    if (p === 'summary') { journal.pop(); save(); comparing = false; G.phase = 'analysis'; return render(); }   // saved again when the scene is finished again
+    library();
+  }
   // The tower stands until the line that says it fell.
   const TOWER_FALL = 5.9;
   const towerFalls = () => selected.id === 'tower' && ['toddler','preschool'].includes(stage);
@@ -376,7 +409,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     }).join('');
     return `<div class="result-top"><p class="kicker">${escapeHTML(variant().name)}</p><h2>练习完成 🎉</h2><p class="step-hint">下面是这次练习的回顾。</p>${heartRow(mood(), 'big')}<p class="feel-note">最后，${escapeHTML(name)}${moodWord(mood())}</p>${moodLine()}</div>
       ${worst && !['level1','level2'].includes(worst.approach) ? `<section class="result-block tip-block"><h3>💡 下次可以试试</h3>${bullets(repairSuggestion(worst.approach, worst.lens))}</section>` : ''}
-      <div class="sheet-actions">${other ? `<button class="next-btn" data-scenario="${other.id}">下一个场景：${escapeHTML(getVariant(other, stage, name).name)}</button>` : button('全部场景','library','next-btn')}${button('重玩这个场景','replay','retry')}</div>
+      <div class="sheet-actions">${other ? `<button class="next-btn" data-scenario="${other.id}">下一个场景：${escapeHTML(getVariant(other, stage, name).name)}</button>` : button('全部场景','library','next-btn')}${button('重玩这个场景','replay','retry')}${other ? button('退出，回到场景列表','library','retry') : ''}</div>
       <section class="types-row"><h3>📖 每一轮回顾 ${typesButton()}</h3>${typesPanel()}</section>${cards}
       ${disclaimer()}`;
   }
@@ -393,6 +426,9 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     panel.dataset.phase = G.phase;
     document.body.dataset.phase = G.phase;
     const inApp = !['title','create'].includes(G.phase);
+    header.querySelector('.page-nav').hidden = ['title','welcome'].includes(G.phase);
+    header.querySelector('[data-nav="exit"]').hidden = G.phase === 'library';
+    document.body.toggleAttribute('data-nav', !header.querySelector('.page-nav').hidden);
     header.querySelector('.header-actions').hidden = !inApp;
     nav.setAttribute('aria-current', G.phase === 'library' ? 'page' : 'false');
     panel.hidden = !inApp || talking();
@@ -422,7 +458,8 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       <p class="fine lib-foot">依据 ${THEORY_IDS.length} 篇核对过的研究文献 · ${button('研究依据','research','text-button inline')} · ${button(soundOn ? '声音：开' : '声音：关','sound-toggle','text-button inline')} · <a class="text-button inline" href="../baby-sim/" lang="en">English</a><br>哈佛大学教育研究生院独立研究项目，仅供学习参考。</p>`;
     if (G.phase === 'intro') panel.innerHTML = '';   // told in the dialogue box
     if (G.phase === 'choose') panel.innerHTML = `
-      ${stepHead(2, '你会怎么回应？', '选一个最接近你平时做法的。没有标准答案。', turnLimit > 1 ? ` · 第 ${round + 1} 轮` : '')}
+      ${stepHead(2, '你会怎么回应？', '', turnLimit > 1 ? ` · 第 ${round + 1} 轮` : '')}
+      ${honestNote()}
       <p class="child-line"><span>${escapeHTML(name)}</span>${escapeHTML(speech())}</p>
       <div class="choices">${order.map((index,position) => `<button class="choice" data-choice="${index}"><b>${String.fromCharCode(65+position)}</b><span>${escapeHTML(choices()[index])}</span></button>`).join('')}</div>
       <div class="tray-links">${button('都不像？自己写一句','custom','text-button')}</div>
@@ -450,7 +487,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   }
   function renderCustom() {
     customOpen = true;
-    panel.innerHTML = `${stepHead(2, '自己写一句', '写下你会说的话或会做的事。')}<label for="customText">你会怎么说？</label><textarea id="customText" maxlength="500" placeholder="你要说的话或要做的事"></textarea><p id="customNote" class="fine" role="status">AI 会根据你写的话，给出${escapeHTML(name)}的反应。</p><div class="sheet-actions">${button('就这么说','send','next-btn')}${button('返回','cancel','retry')}</div>`;
+    panel.innerHTML = `${stepHead(2, '自己写一句', '写下你会说的话或会做的事。')}${honestNote('写')}<label for="customText">你会怎么说？</label><textarea id="customText" maxlength="500" placeholder="你要说的话或要做的事"></textarea><p id="customNote" class="fine" role="status">AI 会根据你写的话，给出${escapeHTML(name)}的反应。</p><div class="sheet-actions">${button('就这么说','send','next-btn')}${button('返回','cancel','retry')}</div>`;
     document.getElementById('customText').focus();
   }
   // The parent only writes; the AI works out the type and the child's reaction.
@@ -526,7 +563,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
         break;
       case 'retry':
         if (G.phase !== 'analysis') break;
-        history.pop(); comparing = false; G.chosen = null; G.phase = 'choose'; run(['jump',11.6]); render(); break;
+        reviseAnswer(); break;
       case 'custom': renderCustom(); break;
       case 'cancel': customOpen = false; render(); break;
       case 'send': sendOwn(); break;
@@ -547,7 +584,9 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     if (target.classList.contains('brand')) return welcome();
     const where = target.dataset.nav;
     if (where === 'library') library();
-    if (where === 'journal') { G.phase = 'journal'; render(); }
+    if (where === 'back') { sound.click(); goBack(); return; }
+    if (where === 'exit') { sound.click(); library(); return; }
+    if (where === 'journal') { if (G.phase !== 'journal') journalFrom = G.phase; G.phase = 'journal'; render(); }
     if (where === 'help') welcome();
     if (where === 'sound') { const on = sound.toggle(); soundBtn.innerHTML = on ? ICON.soundOn : ICON.soundOff; soundBtn.setAttribute('aria-label', on ? '关闭声音' : '打开声音'); }
   };
@@ -559,10 +598,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     if (position >= 0) choose(order[position]);
   });
   ui.startBtn.onclick = () => (designFrom === 'welcome' ? welcome() : library());
-  const restart = document.getElementById('restartBtn');
-  restart.textContent = '退出';
-  restart.title = '返回全部场景';
-  restart.onclick = library;
+  document.getElementById('restartBtn').hidden = true;   // replaced by 退出 in the header
   ui.startBtn.textContent = '完成 →';
   welcome();
 

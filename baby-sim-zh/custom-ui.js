@@ -5,11 +5,11 @@
 // 3) A similar practice case: the parent picks a response, explains why, and gets feedback
 //    on whether the reasoning used what they just learned.
 import { STAGES, STYLES, LENSES, getLens } from './parenting-model.js';
-import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798004220';
+import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798005266';
 import { getTheory, formatReference, THEORY_IDS } from './theory-library.js';
 import { theoryTag } from './evidence.js';
 import { pron, follow } from './pronoun.js';
-import { bullets, typesButton, typesPanel, lead, basis } from './analysis-parts.js?v=1798004220';
+import { bullets, typesButton, typesPanel, lead, basis, honestNote } from './analysis-parts.js?v=1798005266';
 import { knownPlace } from './places.js';
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -118,6 +118,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     const last = step === STEPS.length - 1;
     return `<div class="eyebrow">第 ${step + 1} 步（共 ${STEPS.length} 步）· ${escapeHTML(S.w)}</div>${progress}
       <h2>${escapeHTML(named(S.title))}</h2>${S.hint ? `<p class="field-hint step-hint">${escapeHTML(named(S.hint))}</p>` : ''}
+      ${step >= 1 ? honestNote('写') : ''}
       ${preset}${identity}${S.fields.map(fieldHTML).join('')}
       ${step === 1 ? `<div id="nudgeBox">${nudgeHTML()}</div>` : ''}
       ${S.tag ? basis(theoryTag(S.tag[0], S.tag[1])) : ''}
@@ -158,7 +159,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
         ${practicePick.level !== 1 && best ? `<p class="better-pick"><b>最好的选项是：</b>${escapeHTML(best.text)}</p>` : ''}</section>
       <section class="result-block"><h3>✍️ 你的理由</h3><p class="reason-quote">“${escapeHTML(reason || '（没有写）')}”</p><p><span class="applied ${applied[1]}">${applied[0]}</span></p>${bullets(escapeHTML(f.reasonFeedback))}${citeInline(f.theoryId)}</section>
       <section class="result-block tip-block"><h3>📌 记住这一点</h3><p>${escapeHTML(f.tip)}</p></section>
-      <div class="analysis-actions">${btn('再练一题 →','c-practice','next-btn')}${btn('回到分析','c-back-analysis')}${btn('换个情境','c-new','text-button')}</div>`;
+      <div class="analysis-actions">${btn('再练一题 →','c-practice','next-btn')}${btn('回到分析','c-back-analysis')}${btn('换个情境','c-new','retry')}${btn('退出，回到场景列表','library','retry')}</div>`;
   }
   // Inline evidence: the research that backs a point sits right under it, with the finding and a link.
   function citeInline(id) {
@@ -282,6 +283,18 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
       return String(texts.find(knownPlace) || '');
     },
     recap: () => ['custom-choose', 'custom-why'].includes(G.phase) && practice ? { title: practice.setting, text: practice.summary, line: practice.childLine, who: name() } : null,
+    stop() { token++; },
+    // One step back; false means leave this mode.
+    back() {
+      token++; errors = {};
+      const p = G.phase;
+      if (p === 'custom-intake') { if (!step) return false; step--; rerender(); return true; }
+      if (['custom-feedback', 'custom-feedback-loading'].includes(p) && practicePick) go('custom-why');
+      else if (p === 'custom-why') go('custom-choose');
+      else if (['custom-choose', 'custom-practice-loading'].includes(p) && analysis) go('custom-analysis');
+      else { step = STEPS.length - 1; go('custom-intake'); }
+      return true;
+    },
     setting: () => (G.phase === 'custom-choose' ? practice?.setting : analysis?.setting) || '我的真实情境',
     html() {
       switch (G.phase) {
