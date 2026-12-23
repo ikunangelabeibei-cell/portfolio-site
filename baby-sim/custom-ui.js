@@ -5,11 +5,11 @@
 // 3) A similar practice case: the parent picks a response, explains why, and gets feedback
 //    on whether the reasoning used what they just learned.
 import { STAGES, STYLES, LENSES, getLens } from './parenting-model.js';
-import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798006468';
+import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798041090';
 import { getTheory, formatReference, THEORY_IDS } from './theory-library.js';
 import { theoryTag, cite } from './evidence.js';
 import { pron, follow } from './pronoun.js';
-import { bullets, typesButton, typesPanel, lead, basis, honestNote } from './analysis-parts.js?v=1798006468';
+import { bullets, typesButton, typesPanel, lead, basis, honestNote } from './analysis-parts.js?v=1798041090';
 import { knownPlace } from './places.js';
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -46,6 +46,7 @@ const withRetry = async fn => { try { return await fn({ timeoutMs: 45000 }); } c
 const shuffle = () => { const r = [0,1,2,3,4]; for (let i = 4; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 
 // now(): the scene clock; onPick(level): optional custom reaction animation (defaults to timeline jumps).
+const ROOMS = ['room', 'kitchen', 'bath', 'hall'], BEDTIME = /bed ?time|nap|night/i;
 export function createCustomMode({ G, run, getStage, setStage, getName, setName, addJournal, rerender, now = () => performance.now() / 1000, onPick = null, talk = null }) {
   let intake = {};
   try { intake = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || '{}') || {}; } catch { intake = {}; }
@@ -159,7 +160,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
         ${practicePick.level !== 1 && best ? `<p class="better-pick"><b>The strongest option was:</b> ${escapeHTML(best.text)}</p>` : ''}</section>
       <section class="result-block"><h3>✍️ Your reasoning</h3><p class="reason-quote">“${escapeHTML(reason || '(no reason given)')}”</p><p><span class="applied ${applied[1]}">${applied[0]}</span></p>${bullets(escapeHTML(f.reasonFeedback))}${citeInline(f.theoryId)}</section>
       <section class="result-block tip-block"><h3>📌 Remember this</h3><p>${escapeHTML(f.tip)}</p></section>
-      <div class="analysis-actions">${btn('Another question →','c-practice','next-btn')}${btn('Back to the analysis','c-back-analysis')}${btn('New situation','c-new','retry')}${btn('Exit to all scenes','library','retry')}</div>`;
+      <div class="analysis-actions">${btn(f.saved ? 'Saved to Memories ✓' : 'Save to Memories','c-save-practice','next-btn', f.saved ? 'disabled' : '')}${btn('Another question →','c-practice','retry')}${btn('Back to the analysis','c-back-analysis')}${btn('✏️ Edit my situation','c-edit','retry')}${btn('Exit to all scenes','library','retry')}</div>`;
   }
   // Inline evidence: the research that backs a point sits right under it, with the finding and a link.
   function citeInline(id) {
@@ -202,7 +203,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
       <section class="practice-cta"><h3>✏️ Now try one yourself</h3><p>You’ll get a new moment like yours. Pick a response, then say why.</p>${btn('Try a practice question →','c-practice','next-btn')}</section>
       <details class="factor-details references"><summary>📚 References (${cited.length})</summary>${theoryTag(`Framework: the five MAPS response levels and ${escapeHTML(lens().title)}. Every conclusion shows its source, and quotations are checked word for word against the original.`, ['maps', 'erikson'])}<p class="practice-note">Citations come from a verified library. The AI only explains how they apply to your situation.</p><ol>${cited.map(id => { const t = getTheory(id); return `<li>${escapeHTML(formatReference(t))} <a href="${escapeHTML(t.url)}" target="_blank" rel="noopener">Link</a></li>`; }).join('')}</ol></details>
       ${FOOTER}
-      <div class="analysis-actions">${btn(saved ? 'Saved to Memories ✓' : 'Save to Memories','c-save','retry', saved ? 'disabled' : '')}${btn('New situation','c-new','text-button')}</div>`;
+      <div class="analysis-actions">${btn(saved ? 'Saved to Memories ✓' : 'Save to Memories','c-save','retry', saved ? 'disabled' : '')}${btn('✏️ Edit my situation','c-edit','retry')}${btn('🔄 Start a new one','c-new','retry')}</div>`;
   }
   function errorHTML() {
     return `<div class="eyebrow">Something went wrong</div><h2>That didn’t work. Please try again</h2><p class="field-error" role="alert">${escapeHTML(message)}</p><div class="custom-actions">${retryAction ? btn('Try again','c-again','next-btn') : ''}${btn('Edit details','c-edit')}${btn('Back to scenes','library','text-button')}</div>`;
@@ -269,16 +270,29 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     saved = true; rerender();
   }
 
+  // After a practice question: keep the parent's own moment (if not kept yet) and this answer.
+  function savePractice() {
+    if (!feedback || feedback.saved) return;
+    save();
+    const style = STYLES[practicePick.level - 1], best = practice.options.find(o => o.level === 1);
+    addJournal({ type: 'custom-practice', name: `Practice question: ${practice.setting}`, character: name(), stage: STAGES[stage()].label, lens: lens().title, date: new Date().toLocaleString('en-US'), story: practice.summary,
+      turns: [{ approach: style.id, styleName: style.name, text: practicePick.text, prompt: practice.childLine, lens: getLens(stage()), reason, tip: feedback.tip, analysis: practicePick.level !== 1 && best ? { betterResponse: best.text } : {} }], plan: '' });
+    feedback.saved = true; rerender();
+  }
+
   return {
     start() { errors = {}; step = 0; if (isEmpty() || untouched()) loadPreset(); go('custom-intake'); },
     isCustom: phase => String(phase).startsWith('custom-'),
     childLine: () => (G.phase === 'custom-choose' ? practice?.childLine : analysis?.childLine) || '',
-    // The background follows the place the parent wrote; if that names no known place, the practice case or the story itself may.
+    // The background follows the whole scenario. While the parent is still writing it goes by their words;
+    // once the AI has read everything, its choice is used for the analysis and the practice question.
     place() {
-      const drill = ['custom-choose', 'custom-why', 'custom-feedback-loading', 'custom-feedback'].includes(G.phase) ? practice?.setting : '';
-      const where = knownPlace(intake.where);
-      const texts = ['room', 'living'].includes(where) ? [drill, intake.where] : [intake.where, drill, intake.what];
-      return String(texts.find(knownPlace) || '');
+      if (analysis?.place && !['custom-intake', 'custom-loading', 'custom-error'].includes(G.phase)) return analysis.place;
+      const where = knownPlace(intake.where), inStory = knownPlace(intake.what);
+      if (where && where !== 'living') return where;
+      if (!where) return inStory || 'room';
+      if (ROOMS.includes(inStory)) return inStory;   // “at home”, and the story names the room
+      return BEDTIME.test(intake.when || '') ? 'room' : 'living';
     },
     recap: () => ['custom-choose', 'custom-why'].includes(G.phase) && practice ? { title: practice.setting, text: practice.summary, line: practice.childLine, who: name() } : null,
     stop() { token++; },
@@ -354,6 +368,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
         case 'c-submit-why': { reason = document.getElementById('cReason')?.value.trim() || ''; if (reason.length < 4) { const el = document.getElementById('cReason'); el?.focus(); if (el && !el.nextElementSibling?.classList.contains('field-error')) el.insertAdjacentHTML('afterend', '<p class="field-error">Please write a sentence or two, even a short one.</p>'); return true; } requestFeedback(); return true; }
         case 'c-back-analysis': go('custom-analysis'); return true;
         case 'c-save': save(); return true;
+        case 'c-save-practice': savePractice(); return true;
         case 'c-clear': intake = {}; presetStage = null; errors = {}; saveDraft(); rerender(); return true;
         case 'c-preset': loadPreset(); errors = {}; rerender(); return true;
         case 'c-new': token++; intake = {}; presetStage = null; step = 0; saveDraft(); analysis = null; practice = null; feedback = null; errors = {}; go('custom-intake'); return true;

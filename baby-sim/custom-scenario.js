@@ -4,6 +4,7 @@
 import { STAGES, LENSES, STYLES } from './parenting-model.js';
 import { THEORIES, THEORY_IDS } from './theory-library.js';
 import { APP_CONFIG } from './app-config.js';
+import { PLACES } from './places.js';
 
 const MAX_FIELD = 1200;
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -281,6 +282,7 @@ function analysisSchema(stage) {
       safetyNote: schemaString(),
       childLine: schemaString(),
       setting: schemaString(),
+      place: schemaString({ enum: PLACES.map(p => p[0]) }),
       answer: schemaString(),
       answerTheoryId: schemaString({ enum: [...THEORY_IDS] }),
       factors: {
@@ -292,8 +294,8 @@ function analysisSchema(stage) {
         },
       },
     },
-    required: ['safety', 'safetyNote', 'childLine', 'setting', 'level', 'verdict', 'factors', 'perspective', 'points', 'betterResponses', 'steps', 'answer', 'answerTheoryId'],
-    propertyOrdering: ['safety', 'safetyNote', 'childLine', 'setting', 'level', 'verdict', 'factors', 'perspective', 'points', 'betterResponses', 'steps', 'answer', 'answerTheoryId'],
+    required: ['safety', 'safetyNote', 'childLine', 'setting', 'place', 'level', 'verdict', 'factors', 'perspective', 'points', 'betterResponses', 'steps', 'answer', 'answerTheoryId'],
+    propertyOrdering: ['safety', 'safetyNote', 'childLine', 'setting', 'place', 'level', 'verdict', 'factors', 'perspective', 'points', 'betterResponses', 'steps', 'answer', 'answerTheoryId'],
   };
 }
 
@@ -314,6 +316,7 @@ TASK: Analyze how the parent actually responded in their own real moment (their 
 - safety, safetyNote: see the safety rules below.
 - childLine: ${name}'s words or behavior at the exact moment the parent responded to, taken from the description (short; direct speech if quoted).
 - setting: a short place label (2–4 words), e.g. "Grocery checkout".
+- place: the ONE background picture that best fits where this moment physically happens. Read the whole description, not only the "where" line; a specific room or spot named in the story beats a general "at home". room = the child's own bedroom, or anything at home about sleeping: bedtime, lights out, bedtime story, nap, waking at night; living = living room, or home when the story gives no other clue; kitchen = kitchen or eating at home; bath = bathroom, bath, water basin or tub, washing, toilet, brushing teeth; hall = by the front door, putting on shoes or coat; car = inside any car, bus, train or plane; store = any shop, mall or checkout; restaurant = eating out; school = daycare, school, drop-off or pick-up; playground = play equipment or indoor play area; park = any other outdoor place; clinic = doctor, dentist, hospital. If nothing fits, choose the closest.
 - level: ${level ? `the response is a level ${level} option; return ${level}.` : 'the parent wrote this response themselves; estimate the closest level 1–5 from the definitions. Judge the words, not the person.'}
 - perspective: one possible inner perspective of ${name} in 1–2 first-person sentences, framed as imagined, never as mind-reading. ${lensId === 'trust' ? `${name} is an infant: describe feelings simply, as an imagined perspective, not literal language.` : ''}
 - verdict: ONE sentence saying what this response does well or poorly overall.
@@ -496,6 +499,7 @@ export function sanitizeAnalysis(raw, { stage, choiceLevel = null } = {}) {
     safetyNote: cap(raw.safetyNote, 600),
     childLine: cap(raw.childLine, 300),
     setting: cap(raw.setting, 60) || 'Your moment',
+    place: PLACES.some(p => p[0] === raw.place) ? raw.place : null,   // which background picture fits
     answer,
     answerTheoryId,
     factors: factors.slice(0, 4),
@@ -760,7 +764,7 @@ export function buildPracticeRequest(intake, analysis, ctx = {}, previous = []) 
   const system = `${COMMON_RULES(name)}
 
 TASK: Write ONE new practice case so the parent can try what they just learned.
-- It must be SIMILAR to the parent's real moment (same kind of challenge, same age stage) and happen in the SAME PLACE the parent described, but with a DIFFERENT trigger or event. Never move it to another place. ${previous.length ? `Do not repeat these earlier practice cases: ${previous.map(p => `“${p}”`).join('; ')}.` : ''}
+- It must be SIMILAR to the parent's real moment (same kind of challenge, same age stage) and happen in the SAME PLACE the parent described, but with a DIFFERENT trigger or event. Never move it to another place.${analysis?.setting ? ` The place is: ${analysis.setting}.` : ''} ${previous.length ? `Do not repeat these earlier practice cases: ${previous.map(p => `“${p}”`).join('; ')}.` : ''}
 - setting: a short label (1–4 words) for that same place.
 - beats: 2–3 story lines, one short sentence each, telling in order what just happened, ending right before the parent must respond. Write in the present tense. Call the parent “you”, never Mom or Dad. Do not include the words in childLine. mood is ${name}'s face during that line: ${FACE_RULE}. Let the face change as the story turns; neighbouring lines should differ.
 - childLine: ${name}'s exact words or behavior at that moment, realistic for the age stage. At most 15 words, with no new events: those belong in beats.

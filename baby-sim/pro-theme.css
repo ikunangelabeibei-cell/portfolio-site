@@ -480,3 +480,13 @@ body:is([data-phase="choose"],[data-phase="react"]) #recap { left:16px; }
 #practice .honest-note small { display:block; font-size:12.5px; font-weight:500; line-height:1.5; color:#a5392f; }
 @media (max-width:700px) { body[data-nav] #appHeader .brand span { display:none; } .page-nav { gap:6px; } .page-nav button { height:40px; padding:0 12px; font-size:14px; } #practice .honest-note { font-size:14px; } }
 #practice .lead li span.lead-t { flex:1; width:auto; } #practice .lead b { margin:0; }
+
+/* Memories: a full-width title with the date under it */
+#practice[data-phase="journal"] .ex-card header { display:block; margin-bottom:8px; }
+#practice[data-phase="journal"] .ex-card header b { display:block; width:auto; height:auto; padding:0; background:none; border:0; border-radius:0; text-align:left; font:700 17px/1.4 var(--body); color:var(--ink); }
+#practice[data-phase="journal"] .ex-card header small { display:block; margin:2px 0 0; }
+/* After a practice question: save on top, the rest two by two */
+#practice:is([data-phase="custom-feedback"],[data-phase="custom-analysis"]) .analysis-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+#practice:is([data-phase="custom-feedback"],[data-phase="custom-analysis"]) .analysis-actions button { width:100%; margin:0; padding:11px 8px; font-size:14px; }
+#practice:is([data-phase="custom-feedback"],[data-phase="custom-analysis"]) .analysis-actions .next-btn { grid-column:1 / -1; font-size:16px; }
+#practice[data-phase="custom-analysis"] .analysis-actions [data-action="c-save"] { grid-column:1 / -1; }

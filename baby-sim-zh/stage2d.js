@@ -1,7 +1,7 @@
 // The room, the baby and everything about where they sit on the page.
 // The Three.js canvas stays on top and only draws the props (blocks, milk, bed, teddy, cart).
-import { PLACES, placeFor } from './places.js';
-import { createBaby } from './baby2d.js?v=1798006468';
+import { PLACES } from './places.js';
+import { createBaby } from './baby2d.js?v=1798041091';
 
 const DIR = new URL('./baby/', import.meta.url).href;
 // Backgrounds, and where the child sits in each one
@@ -31,7 +31,7 @@ export function createStage(canvas) {
   function wanted(phase, scene, place) {
     const own = gender === 'girl' ? 'girl' : gender === 'boy' ? 'boy' : 'neutral';
     if (['title', 'welcome'].includes(phase)) return 'neutral';
-    const key = phase.startsWith('custom-') ? placeFor(place) : SCENE_BG[scene] || 'room';
+    const key = phase.startsWith('custom-') ? place || 'room' : SCENE_BG[scene] || 'room';
     return key === 'room' ? own : key;
   }
   let rect = null, moodAt = -9, lastSaid = '', clock = 0, first = true;

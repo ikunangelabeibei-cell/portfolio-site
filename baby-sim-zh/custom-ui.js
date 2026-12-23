@@ -5,11 +5,11 @@
 // 3) A similar practice case: the parent picks a response, explains why, and gets feedback
 //    on whether the reasoning used what they just learned.
 import { STAGES, STYLES, LENSES, getLens } from './parenting-model.js';
-import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798006468';
+import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798041091';
 import { getTheory, formatReference, THEORY_IDS } from './theory-library.js';
 import { theoryTag } from './evidence.js';
 import { pron, follow } from './pronoun.js';
-import { bullets, typesButton, typesPanel, lead, basis, honestNote } from './analysis-parts.js?v=1798006468';
+import { bullets, typesButton, typesPanel, lead, basis, honestNote } from './analysis-parts.js?v=1798041091';
 import { knownPlace } from './places.js';
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -46,6 +46,7 @@ const withRetry = async fn => { try { return await fn({ timeoutMs: 45000 }); } c
 const shuffle = () => { const r = [0,1,2,3,4]; for (let i = 4; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 
 // now(): the scene clock; onPick(level): optional custom reaction animation (defaults to timeline jumps).
+const ROOMS = ['room', 'kitchen', 'bath', 'hall'], BEDTIME = /睡觉|睡前|午睡|哄睡|半夜/;
 export function createCustomMode({ G, run, getStage, setStage, getName, setName, addJournal, rerender, now = () => performance.now() / 1000, onPick = null, talk = null }) {
   let intake = {};
   try { intake = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || '{}') || {}; } catch { intake = {}; }
@@ -159,7 +160,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
         ${practicePick.level !== 1 && best ? `<p class="better-pick"><b>最好的选项是：</b>${escapeHTML(best.text)}</p>` : ''}</section>
       <section class="result-block"><h3>✍️ 你的理由</h3><p class="reason-quote">“${escapeHTML(reason || '（没有写）')}”</p><p><span class="applied ${applied[1]}">${applied[0]}</span></p>${bullets(escapeHTML(f.reasonFeedback))}${citeInline(f.theoryId)}</section>
       <section class="result-block tip-block"><h3>📌 记住这一点</h3><p>${escapeHTML(f.tip)}</p></section>
-      <div class="analysis-actions">${btn('再练一题 →','c-practice','next-btn')}${btn('回到分析','c-back-analysis')}${btn('换个情境','c-new','retry')}${btn('退出，回到场景列表','library','retry')}</div>`;
+      <div class="analysis-actions">${btn(f.saved ? '已存进回忆 ✓' : '存进回忆','c-save-practice','next-btn', f.saved ? 'disabled' : '')}${btn('再练一题 →','c-practice','retry')}${btn('回到分析','c-back-analysis')}${btn('✏️ 修改我的场景','c-edit','retry')}${btn('退出，回到场景列表','library','retry')}</div>`;
   }
   // Inline evidence: the research that backs a point sits right under it, with the finding and a link.
   function citeInline(id) {
@@ -204,7 +205,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
       <section class="practice-cta"><h3>✏️ 学完了，来练一题</h3><p>我们会出一个和你相似的新场景。你选一个回应，再说说为什么。</p>${btn('做一道练习题 →','c-practice','next-btn')}</section>
       <details class="factor-details references"><summary>📚 参考文献（${cited.length}）</summary>${theoryTag(`分析框架：MAPS 五级回应 × ${escapeHTML(lens().title)}。每条结论下方都标注了出处，引文逐字核对过原文。`, ['maps', 'erikson'])}<p class="practice-note">引用都来自核对过的资料库，AI 只负责解释怎么用到你的情况。引号里的原文都逐字核对过，中文是译文。</p><ol>${cited.map(id => { const t = getTheory(id); return `<li>${escapeHTML(formatReference(t))} <a href="${escapeHTML(t.url)}" target="_blank" rel="noopener">链接</a></li>`; }).join('')}</ol></details>
       ${FOOTER}
-      <div class="analysis-actions">${btn(saved ? '已存进成长日记 ✓' : '存进成长日记','c-save','retry', saved ? 'disabled' : '')}${btn('换个情境','c-new','text-button')}</div>`;
+      <div class="analysis-actions">${btn(saved ? '已存进回忆 ✓' : '存进回忆','c-save','retry', saved ? 'disabled' : '')}${btn('✏️ 修改我的场景','c-edit','retry')}${btn('🔄 重新填写','c-new','retry')}</div>`;
   }
   function errorHTML() {
     return `<div class="eyebrow">出错了</div><h2>没能完成，再试一次吧</h2><p class="field-error" role="alert">${escapeHTML(message)}</p><div class="custom-actions">${retryAction ? btn('再试一次','c-again','next-btn') : ''}${btn('修改情况','c-edit')}${btn('回到场景列表','library','text-button')}</div>`;
@@ -271,16 +272,29 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     saved = true; rerender();
   }
 
+  // After a practice question: keep the parent's own moment (if not kept yet) and this answer.
+  function savePractice() {
+    if (!feedback || feedback.saved) return;
+    save();
+    const style = STYLES[practicePick.level - 1], best = practice.options.find(o => o.level === 1);
+    addJournal({ type: 'custom-practice', name: `练习题：${practice.setting}`, character: name(), stage: STAGES[stage()].label, lens: lens().title, date: new Date().toLocaleString('zh-CN'), story: practice.summary,
+      turns: [{ approach: style.id, styleName: style.name, text: practicePick.text, prompt: practice.childLine, lens: getLens(stage()), reason, tip: feedback.tip, analysis: practicePick.level !== 1 && best ? { betterResponse: best.text } : {} }], plan: '' });
+    feedback.saved = true; rerender();
+  }
+
   return {
     start() { errors = {}; step = 0; if (isEmpty() || untouched()) loadPreset(); go('custom-intake'); },
     isCustom: phase => String(phase).startsWith('custom-'),
     childLine: () => (G.phase === 'custom-choose' ? practice?.childLine : analysis?.childLine) || '',
-    // The background follows the place the parent wrote; if that names no known place, the practice case or the story itself may.
+    // The background follows the whole scenario. While the parent is still writing it goes by their words;
+    // once the AI has read everything, its choice is used for the analysis and the practice question.
     place() {
-      const drill = ['custom-choose', 'custom-why', 'custom-feedback-loading', 'custom-feedback'].includes(G.phase) ? practice?.setting : '';
-      const where = knownPlace(intake.where);
-      const texts = ['room', 'living'].includes(where) ? [drill, intake.where] : [intake.where, drill, intake.what];
-      return String(texts.find(knownPlace) || '');
+      if (analysis?.place && !['custom-intake', 'custom-loading', 'custom-error'].includes(G.phase)) return analysis.place;
+      const where = knownPlace(intake.where), inStory = knownPlace(intake.what);
+      if (where && where !== 'living') return where;
+      if (!where) return inStory || 'room';
+      if (ROOMS.includes(inStory)) return inStory;   // “at home”, and the story names the room
+      return BEDTIME.test(intake.when || '') ? 'room' : 'living';
     },
     recap: () => ['custom-choose', 'custom-why'].includes(G.phase) && practice ? { title: practice.setting, text: practice.summary, line: practice.childLine, who: name() } : null,
     stop() { token++; },
@@ -356,6 +370,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
         case 'c-submit-why': { reason = document.getElementById('cReason')?.value.trim() || ''; if (reason.length < 4) { const el = document.getElementById('cReason'); el?.focus(); if (el && !el.nextElementSibling?.classList.contains('field-error')) el.insertAdjacentHTML('afterend', '<p class="field-error">写一两句理由吧，哪怕很短。</p>'); return true; } requestFeedback(); return true; }
         case 'c-back-analysis': go('custom-analysis'); return true;
         case 'c-save': save(); return true;
+        case 'c-save-practice': savePractice(); return true;
         case 'c-clear': intake = {}; presetStage = null; errors = {}; saveDraft(); rerender(); return true;
         case 'c-preset': loadPreset(); errors = {}; rerender(); return true;
         case 'c-new': token++; intake = {}; presetStage = null; step = 0; saveDraft(); analysis = null; practice = null; feedback = null; errors = {}; go('custom-intake'); return true;

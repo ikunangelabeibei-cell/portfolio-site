@@ -1,10 +1,10 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { STAGES, STYLES, LENSES, SCENARIOS, SOURCES, getLens, getVariant, checkpointDirection, imaginedPerspective, responseExplanation, repairSuggestion } from './parenting-model.js';
-import { SCENE_INFO, STAGE_INFO, openingMoods, opener, ON_SCREEN } from './scene-content.js?v=1798006468';
+import { SCENE_INFO, STAGE_INFO, openingMoods, opener, ON_SCREEN } from './scene-content.js?v=1798041091';
 export { STAGES, SCENARIOS } from './parenting-model.js';
-import { createCustomMode } from './custom-ui.js?v=1798006468';
-import { LEVEL_SHORT, bullets, typesButton, typesPanel, toggleTypes, lead, basis, honestNote } from './analysis-parts.js?v=1798006468';
-import { judgeOwnWords, makeNextRound } from './custom-scenario.js?v=1798006468';
+import { createCustomMode } from './custom-ui.js?v=1798041091';
+import { LEVEL_SHORT, bullets, typesButton, typesPanel, toggleTypes, lead, basis, honestNote } from './analysis-parts.js?v=1798041091';
+import { judgeOwnWords, makeNextRound } from './custom-scenario.js?v=1798041091';
 import { theoryTag, FRAMEWORKS } from './evidence.js';
 import { THEORY_IDS } from './theory-library.js';
 
@@ -475,7 +475,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     }
     if (G.phase === 'analysis') panel.innerHTML = analysis();
     if (G.phase === 'summary') panel.innerHTML = summary();
-    if (G.phase === 'journal') panel.innerHTML = `<h2>回忆</h2><p class="step-hint">${journal.length ? `你和${escapeHTML(name)}一起练习过的每一刻，都存在这里（只保存在这个浏览器中）。` : `还没有回忆。完成一个场景后，会自动存在这里。`}</p>${journal.length ? journal.slice().reverse().map(j => `<article class="ex-card"><header><b>${escapeHTML(j.name)}</b><small>${escapeHTML(j.date)}</small></header>${j.question ? `<p class="fine">🙋 问题：${escapeHTML(j.question)}</p>` : ''}${j.turns.map(h => `<p class="ex-you"><span>${escapeHTML(styleName(h))}${h.aiEstimated ? ' · AI 估计' : ''}</span>${escapeHTML(h.text)}</p>${h.analysis?.betterResponse ? `<p class="fine">💡 更好的回应方式：${escapeHTML(h.analysis.betterResponse)}</p>` : ''}`).join('')}</article>`).join('') : ''}<div class="sheet-actions">${button(journal.length ? '继续练习' : '去练习','library','next-btn')}${journal.length ? button('下载','download','retry') : ''}</div>`;
+    if (G.phase === 'journal') panel.innerHTML = `<h2>回忆</h2><p class="step-hint">${journal.length ? `你和${escapeHTML(name)}一起练习过的每一刻，都存在这里（只保存在这个浏览器中）。` : `还没有回忆。完成一个场景后，会自动存在这里。`}</p>${journal.length ? journal.slice().reverse().map(j => `<article class="ex-card"><header><b>${escapeHTML(j.name)}</b><small>${escapeHTML(j.date)}</small></header>${j.question ? `<p class="fine">🙋 问题：${escapeHTML(j.question)}</p>` : ''}${j.story ? `<p class="fine">📖 ${escapeHTML(j.story)}</p>` : ''}${j.turns.map(h => `<p class="ex-you"><span>${escapeHTML(styleName(h))}${h.aiEstimated ? ' · AI 估计' : ''}</span>${escapeHTML(h.text)}</p>${h.analysis?.betterResponse ? `<p class="fine">💡 更好的回应方式：${escapeHTML(h.analysis.betterResponse)}</p>` : ''}${h.reason ? `<p class="fine">✍️ 你的理由：${escapeHTML(h.reason)}</p>` : ''}${h.tip ? `<p class="fine">📌 记住：${escapeHTML(h.tip)}</p>` : ''}`).join('')}</article>`).join('') : ''}<div class="sheet-actions">${button(journal.length ? '继续练习' : '去练习','library','next-btn')}${journal.length ? button('下载','download','retry') : ''}</div>`;
     if (G.phase === 'research') panel.innerHTML = `<h2>研究依据</h2><p class="fine">本项目为哈佛大学教育研究生院（Harvard Graduate School of Education）学生的独立研究项目，并非哈佛大学官方产品。</p><p>${stageNote}</p><p>五种回应类型来自一本基于 MAPS 养育框架的练习手册。MAPS 测量七种养育行为；这里的五个层级是一种解读，不是临床分型。婴儿和幼儿的例子是针对更小年龄做的改编。</p><p>爱心、孩子的反应和各个方面都是为了帮助你反思而写的，不是测试，也不是测量。</p><ul class="source-list">${SOURCES.map(s => `<li><a href="${s.url}" target="_blank" rel="noopener">${s.title}</a></li>`).join('')}</ul><p><a href="research/parenting-development-review.md" target="_blank">完整文献综述（英文）</a></p><div class="sheet-actions">${G.chosen && history[round] ? button('回到场景','back-analysis','next-btn') : button('全部场景','library','next-btn')}</div>`;
     panel.scrollTop = 0;
     if (phaseChanged) {

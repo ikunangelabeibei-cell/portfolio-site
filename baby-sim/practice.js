@@ -1,10 +1,10 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { STAGES, STYLES, LENSES, SCENARIOS, SOURCES, getLens, getVariant, checkpointDirection, imaginedPerspective, responseExplanation, repairSuggestion } from './parenting-model.js';
-import { SCENE_INFO, STAGE_INFO, openingMoods, opener, ON_SCREEN } from './scene-content.js?v=1798006468';
+import { SCENE_INFO, STAGE_INFO, openingMoods, opener, ON_SCREEN } from './scene-content.js?v=1798041090';
 export { STAGES, SCENARIOS } from './parenting-model.js';
-import { createCustomMode } from './custom-ui.js?v=1798006468';
-import { LEVEL_SHORT, bullets, typesButton, typesPanel, toggleTypes, lead, basis, honestNote } from './analysis-parts.js?v=1798006468';
-import { judgeOwnWords, makeNextRound } from './custom-scenario.js?v=1798006468';
+import { createCustomMode } from './custom-ui.js?v=1798041090';
+import { LEVEL_SHORT, bullets, typesButton, typesPanel, toggleTypes, lead, basis, honestNote } from './analysis-parts.js?v=1798041090';
+import { judgeOwnWords, makeNextRound } from './custom-scenario.js?v=1798041090';
 import { theoryTag, FRAMEWORKS } from './evidence.js';
 import { THEORY_IDS } from './theory-library.js';
 
@@ -475,7 +475,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     }
     if (G.phase === 'analysis') panel.innerHTML = analysis();
     if (G.phase === 'summary') panel.innerHTML = summary();
-    if (G.phase === 'journal') panel.innerHTML = `<h2>Memories</h2><p class="step-hint">${journal.length ? `Every moment you and ${escapeHTML(name)} have practiced is kept here, in this browser only.` : `No memories yet. Finish a scene and it will be saved here.`}</p>${journal.length ? journal.slice().reverse().map(j => `<article class="ex-card"><header><b>${escapeHTML(j.name)}</b><small>${escapeHTML(j.date)}</small></header>${j.question ? `<p class="fine">🙋 Question: ${escapeHTML(j.question)}</p>` : ''}${j.turns.map(h => `<p class="ex-you"><span>${escapeHTML(styleName(h))}${h.aiEstimated ? ' · AI estimate' : ''}</span>${escapeHTML(h.text)}</p>${h.analysis?.betterResponse ? `<p class="fine">💡 A better way: ${escapeHTML(h.analysis.betterResponse)}</p>` : ''}`).join('')}</article>`).join('') : ''}<div class="sheet-actions">${button(journal.length ? 'Keep practicing' : 'Start practicing','library','next-btn')}${journal.length ? button('Download','download','retry') : ''}</div>`;
+    if (G.phase === 'journal') panel.innerHTML = `<h2>Memories</h2><p class="step-hint">${journal.length ? `Every moment you and ${escapeHTML(name)} have practiced is kept here, in this browser only.` : `No memories yet. Finish a scene and it will be saved here.`}</p>${journal.length ? journal.slice().reverse().map(j => `<article class="ex-card"><header><b>${escapeHTML(j.name)}</b><small>${escapeHTML(j.date)}</small></header>${j.question ? `<p class="fine">🙋 Question: ${escapeHTML(j.question)}</p>` : ''}${j.story ? `<p class="fine">📖 ${escapeHTML(j.story)}</p>` : ''}${j.turns.map(h => `<p class="ex-you"><span>${escapeHTML(styleName(h))}${h.aiEstimated ? ' · AI estimate' : ''}</span>${escapeHTML(h.text)}</p>${h.analysis?.betterResponse ? `<p class="fine">💡 A better way: ${escapeHTML(h.analysis.betterResponse)}</p>` : ''}${h.reason ? `<p class="fine">✍️ Your reasoning: ${escapeHTML(h.reason)}</p>` : ''}${h.tip ? `<p class="fine">📌 Remember: ${escapeHTML(h.tip)}</p>` : ''}`).join('')}</article>`).join('') : ''}<div class="sheet-actions">${button(journal.length ? 'Keep practicing' : 'Start practicing','library','next-btn')}${journal.length ? button('Download','download','retry') : ''}</div>`;
     if (G.phase === 'research') panel.innerHTML = `<h2>What this is based on</h2><p class="fine">An independent student project at the Harvard Graduate School of Education; not an official Harvard University product. For learning only — not a substitute for professional advice.</p><p>${stageNote}</p><p>The five response types come from a MAPS-based workbook. MAPS measures seven parenting practices; the five levels used here are an interpretation, not a clinical type. Baby and toddler examples adapt it for younger ages.</p><p>The hearts, reactions, and areas are written for reflection. They aren’t a test or a measurement.</p><ul class="source-list">${SOURCES.map(s => `<li><a href="${s.url}" target="_blank" rel="noopener">${s.title}</a></li>`).join('')}</ul><p><a href="research/parenting-development-review.md" target="_blank">Full literature review</a></p><div class="sheet-actions">${G.chosen && history[round] ? button('Back to the scene','back-analysis','next-btn') : button('All scenes','library','next-btn')}</div>`;
     panel.scrollTop = 0;
     if (phaseChanged) {
