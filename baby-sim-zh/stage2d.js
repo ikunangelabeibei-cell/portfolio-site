@@ -1,10 +1,10 @@
 // The room, the baby and everything about where they sit on the page.
 // The Three.js canvas stays on top and only draws the props (blocks, milk, bed, teddy, cart).
-import { createBaby } from './baby2d.js?v=1797995526';
+import { createBaby } from './baby2d.js?v=1798000758';
 
 const DIR = new URL('./baby/', import.meta.url).href;
 // Backgrounds, and where the child sits in each one
-const HOME = { x: .547, y: .85 }, SPOTS = {};
+const HOME = { x: .547, y: .85 }, SPOTS = { car: { x: .5, y: .9 }, store: { x: .46, y: .85 }, restaurant: { x: .5, y: .87 }, park: { x: .48, y: .86 } };
 // What the parent typed about the place decides the background; anything unknown stays in the child's own room.
 const PLACES = [
   ['store', /超市|商店|便利店|商场|收银|购物/], ['car', /车上|车里|开车|汽车|安全座椅|后座/], ['school', /幼儿园|托班|托儿所|学校|放学|校门|教室|接孩子/],
@@ -12,7 +12,7 @@ const PLACES = [
   ['clinic', /医院|诊所|医生|打针|体检|疫苗|牙科/], ['bath', /浴室|洗澡|卫生间|厕所|洗手间|刷牙|浴缸|马桶/], ['park', /公园|草地|户外|野餐|小区|楼下|路上|街|广场|外面/],
   ['hall', /玄关|出门|门口|换鞋|穿鞋/], ['living', /客厅|沙发|在家|家里|奶奶家|外婆家|朋友家|亲戚/],
 ];
-const READY = new Set(['girl', 'store']);               // backgrounds that exist in ./baby/ as bg-<name>.webp
+const READY = new Set(['girl', 'boy', 'neutral', ...PLACES.map(p => p[0]).filter(n => n !== 'room')]);   // backgrounds that exist in ./baby/ as bg-<name>.webp
 const SCENE_BG = { store: 'store', milk: 'kitchen' };
 export const placeFor = text => PLACES.find(([, r]) => r.test(text))?.[0] || 'room';
 const OUTFIT = { strawberry: 'berry' }, HAIR = { bob: 'bowl', pigtails: 'bun' };

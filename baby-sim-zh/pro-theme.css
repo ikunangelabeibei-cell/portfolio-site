@@ -373,7 +373,7 @@ html,body { background:#efe3cf; }
 .st-baby canvas { position:absolute; inset:0; width:100%; height:100%; }
 .st-night { inset:0; background:linear-gradient(#5262a8,#8d82bd); mix-blend-mode:multiply; opacity:0; transition:opacity .6s; }
 #stage.night .st-night { opacity:.42; }
-body:is([data-phase="research"],[data-phase="journal"],[data-phase="custom-intake"],[data-phase="custom-loading"],[data-phase="custom-confirm"],[data-phase="custom-error"]) #stage { filter:blur(3px) saturate(.8); }
+body:is([data-phase="research"],[data-phase="journal"]) #stage { filter:blur(3px) saturate(.8); }
 @media (max-width:700px) {
   #stage { background:#d8bd9c; }
   body:is([data-phase="choose"],[data-phase="react"]) #hud { display:none; }   /* the panel already shows the round */
