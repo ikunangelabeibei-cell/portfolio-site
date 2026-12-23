@@ -162,3 +162,13 @@ SCENE_INFO.bed.teen.extraTurns=[
   ['“平时晚上还行，周五比较难。周五能调一下吗？”','“嗯，我觉得还可以。”','“那我们定计划不是白定了？”朵朵皱起眉头。','“那当初定它干嘛？”朵朵走出了房间。','朵朵不再提这事，一晚上都躲着你。']),
 ];
 follow(STAGE_INFO, SCENE_INFO);
+
+// The child's face for each opening line, then for the child's own first words.
+const MOODS = {
+  tower: { toddler: ['happy','sad','curious','sad'], preschool: ['happy','sad','cry'] },
+  milk: { infant: ['happy','curious','cry','sad'], toddler: ['happy','sad','curious','sad'] },
+  bed: { infant: ['sleepy','curious','cry','sad'], toddler: ['curious','happy','sleepy','sad'] },
+  share: { toddler: ['happy','curious','sad','cry'] },
+  store: { infant: ['happy','curious','sad','cry'], toddler: ['happy','curious','happy','sad'] },
+};
+export const openingMoods = (scene, stage) => MOODS[scene]?.[stage] || ['happy','sad','curious','sad'];

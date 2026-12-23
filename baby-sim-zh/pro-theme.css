@@ -435,3 +435,5 @@ body:is([data-phase="choose"],[data-phase="react"]) #recap { left:98px; }   /* b
   body:is([data-phase="custom-choose"],[data-phase="custom-why"]):not([data-talking]) #practice { top:42vh !important; bottom:8px !important; max-height:none !important; overflow-y:auto; }
   body[data-phase="custom-choose"] #bubble.bubble { display:none !important; }
 }
+@media (min-width:701px) { #burst { top:64%; } }   /* below your words */
+@media (max-width:700px) { body:not([data-phase="create"]) #bubble.bubble { box-sizing:border-box; width:max-content !important; max-width:calc(100vw - 24px) !important; right:auto !important; white-space:normal !important; } }   /* long lines wrap on phones */

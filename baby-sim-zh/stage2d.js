@@ -1,7 +1,7 @@
 // The room, the baby and everything about where they sit on the page.
 // The Three.js canvas stays on top and only draws the props (blocks, milk, bed, teddy, cart).
 import { PLACES, placeFor } from './places.js';
-import { createBaby } from './baby2d.js?v=1798001812';
+import { createBaby } from './baby2d.js?v=1798002188';
 
 const DIR = new URL('./baby/', import.meta.url).href;
 // Backgrounds, and where the child sits in each one
@@ -67,6 +67,7 @@ export function createStage(canvas) {
   // Which picture fits the child's feelings right now
   function pick(emo, t, phase) {
     if (!emo) return 'happy';
+    if (emo.mood) return emo.mood;   // the story being told sets the face line by line
     if (emo.sob > .42) return 'cry';
     if (emo.sad > .45) return 'sad';
     if (emo.happy > .28) return 'happy';
@@ -91,7 +92,7 @@ export function createStage(canvas) {
       place(phase, dt);
       const scene = emo?.scene;
       show(background(phase, scene, where)); root.classList.toggle('night', scene === 'bed');
-      const said = bubble.classList.contains('show') ? bubble.textContent : '';
+      const said = emo?.say || (bubble.classList.contains('show') ? bubble.textContent : '');
       if (said && said !== lastSaid) baby.say(said);
       lastSaid = said;
       baby.frame(dt);

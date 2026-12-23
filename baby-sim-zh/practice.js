@@ -1,8 +1,9 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { STAGES, STYLES, LENSES, SCENARIOS, SOURCES, getLens, getVariant, checkpointDirection, imaginedPerspective, responseExplanation, repairSuggestion } from './parenting-model.js';
-import { SCENE_INFO, STAGE_INFO } from './scene-content.js';
+import { SCENE_INFO, STAGE_INFO, openingMoods } from './scene-content.js?v=1798002188';
 export { STAGES, SCENARIOS } from './parenting-model.js';
-import { createCustomMode } from './custom-ui.js?v=1798001812';
+import { createCustomMode } from './custom-ui.js?v=1798002188';
+import { judgeOwnWords } from './custom-scenario.js?v=1798002188';
 import { theoryTag, FRAMEWORKS } from './evidence.js';
 import { THEORY_IDS } from './theory-library.js';
 
@@ -244,10 +245,10 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   }
   talkBox.onclick = event => { const b = event.target.closest('[data-talk]'); if (!b) return; sound.click(); nextLine(b.dataset.talk === 'skip'); };
   function renderRecap() {
-    const r = talking() ? null : custom.isCustom(G.phase) ? custom.recap() : ['choose','react'].includes(G.phase) ? { title: variant().name, text: named(info()?.summary || variant().intro), tip: info() ? named(info().need) : '', lens: lens().title } : null;
+    const r = talking() ? null : custom.isCustom(G.phase) ? custom.recap() : ['choose','react'].includes(G.phase) ? { title: variant().name, text: named(info()?.summary || variant().intro), lens: lens().title } : null;
     recapBox.hidden = !r;
     if (!r) return;
-    const html = `<p class="recap-head"><b>${escapeHTML(r.title)}</b><small>刚才发生的事</small></p><p>${escapeHTML(r.text)}</p>${r.line ? `<p class="recap-line"><b>${escapeHTML(r.who)}：</b>${escapeHTML(r.line)}</p>` : ''}${r.tip ? `<p class="recap-tip"><b>💡 提示</b> ${escapeHTML(r.tip)}</p>` : ''}${r.lens ? `<p class="recap-lens">发展视角：${escapeHTML(r.lens)}（Erikson, 1950）</p>` : ''}`;
+    const html = `<p class="recap-head"><b>${escapeHTML(r.title)}</b><small>刚才发生的事</small></p><p>${escapeHTML(r.text)}</p>${r.line ? `<p class="recap-line"><b>${escapeHTML(r.who)}：</b>${escapeHTML(r.line)}</p>` : ''}${r.lens ? `<p class="recap-lens">发展视角：${escapeHTML(r.lens)}（Erikson, 1950）</p>` : ''}`;
     recapBox.innerHTML = html;
     if (G.phase !== 'react') { const copy = document.createElement('div'); copy.className = 'recap-inline'; copy.innerHTML = html; panel.querySelector('h2')?.closest('.step-head')?.after(copy) ?? panel.querySelector('h2')?.after(copy); }   // phones show it inside the panel
   }
@@ -267,13 +268,13 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     store.set(SEEN_KEY, '1');
     decorate();
     G.phase = 'intro';
-    startTalk('intro', [...(info()?.beats || [variant().intro]).map(text => ({ text: named(text) })), { who: `${name}${stage === 'infant' ? '的信号' : ''}`, text: speech() }]);
+    startTalk('intro', [...(info()?.beats || [variant().intro]).map((text, i) => ({ text: named(text), mood: openingMoods(selected.id, stage)[i] })), { mood: openingMoods(selected.id, stage).at(-1), who: `${name}${stage === 'infant' ? '的信号' : ''}`, text: speech() }]);
     introAt = clock.now();
     // The opening plays and waits for the visitor instead of switching to the choices on its own.
     if (towerFalls()) run(['jump', -1.6], ['play', TOWER_FALL]); else run(['jump', 7.9], ['play', 11.6]);
     render();
   }
-  function choose(index, text, selfSelected = false) {
+  function choose(index, text, ownReply = null) {
     if (G.phase !== 'choose' || !Number.isInteger(index) || index < -1 || index >= STYLES.length) return;
     const style = STYLES[index];
     history.push({
@@ -281,10 +282,10 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       styleName: style?.name || '未分类',
       text: text || choices()[index],
       prompt: speech(),
-      reply: style ? replyFor(round, style.id) : null,
+      reply: ownReply || (style ? replyFor(round, style.id) : null),
       lens: lensId(),
       analysis: { task: lens().title, perspective: imaginedPerspective(style?.id,lensId()), explanation: responseExplanation(style?.id,lensId()), checkIns: lens().factors.map(f => ({name:f.name,direction:checkpointDirection(style?.id,f.id,moment().focus.includes(f.id)).label})), source: SOURCES[lens().source].url },
-      selfSelected,
+      selfSelected: false, aiEstimated: !!ownReply,
     });
     history.at(-1).mood = mood();
     customOpen = false;
@@ -323,7 +324,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   function compareView() {
     const mine = active()?.approach;
     return `<div class="sheet-head"><button class="icon-btn ghost" data-action="compare-close" aria-label="返回我的结果">${ICON.back}</button><h2>五种回应，结果各不同</h2></div><p class="step-hint">同一个时刻，五种说法。看看${escapeHTML(name)}分别会怎么反应。</p>
-      <div class="compare-row">${STYLES.map((style, k) => `<article class="compare-card ${style.id === mine ? 'mine' : ''}">${pill(style)}${style.id === mine ? '<small class="mine-tag">你选的是这个</small>' : ''}
+      <div class="compare-row">${STYLES.map((style, k) => `<article class="compare-card ${style.id === mine ? 'mine' : ''}">${pill(style)}${style.id === mine ? `<small class="mine-tag">${active()?.aiEstimated ? '你写的属于这一类' : '你选的是这个'}</small>` : ''}
         <p class="compare-said">${escapeHTML(choices()[k])}</p>
         ${replyFor(round, style.id) ? `<p class="compare-reply">${escapeHTML(replyFor(round, style.id))}</p>` : ''}
         ${heartRow(Math.max(0, Math.min(100, moodAfter(round) + MOOD_STEP[style.id])), 'small')}</article>`).join('')}</div>
@@ -338,7 +339,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     const n = escapeHTML(name);
     return `${stepHead(4, '循证分析', '你的回应属于哪一类、对孩子的发展有什么影响、下次可以怎么做。', ` · 第 ${round + 1} 轮`)}
       ${theoryTag(`分析框架：MAPS 五级回应 × ${escapeHTML(lens().title)}的发展指标。`, ['maps', 'erikson'])}
-      <section class="result-block"><h3>回应类型 <small class="h-note">MAPS 框架</small></h3><div class="type-row">${pill(style)}${delta(before, after)}</div>${style ? `<p>${LEVEL_SHORT[style.id]}</p>` : '<p>你自己写的回应，没有归类。</p>'}</section>
+      <section class="result-block"><h3>回应类型 <small class="h-note">MAPS 框架${active()?.aiEstimated ? ' · 由 AI 判断' : ''}</small></h3><div class="type-row">${pill(style)}${delta(before, after)}</div>${style ? `<p>${LEVEL_SHORT[style.id]}</p>` : '<p>你自己写的回应，没有归类。</p>'}</section>
       <section class="result-block"><h3>${n}心里可能在想</h3><p class="feel-box">“${imaginedPerspective(style?.id, lensId())}”</p><p class="fine">这是想象出来的感受，不是预测。</p></section>
       <section class="result-block"><h3>对${n}发展的影响 <small class="h-note">${escapeHTML(lens().title)}</small></h3>${areaList(style?.id)}</section>
       <section class="result-block tip-block"><h3>${style?.id === 'level5' ? '先保证安全' : '下次可以这样做'}</h3><p>${tipFor(style?.id, lensId(), moment())}</p></section>
@@ -443,8 +444,23 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   }
   function renderCustom() {
     customOpen = true;
-    panel.innerHTML = `${stepHead(2, '自己写一句', '写下你会说的话或会做的事。')}<label for="customText">你会怎么说？</label><textarea id="customText" maxlength="500" placeholder="你要说的话或要做的事"></textarea><label for="customStyle">它最像哪一类？（可不选）</label><select id="customStyle"><option value="-1">先不选</option>${STYLES.map((s,i) => `<option value="${i}">${s.name}</option>`).join('')}</select><p class="fine">这里不会分析你写的字。孩子的反应，按你选的类型来。</p><div class="sheet-actions">${button('就这么说','send','next-btn')}${button('返回','cancel','retry')}</div>`;
+    panel.innerHTML = `${stepHead(2, '自己写一句', '写下你会说的话或会做的事。')}<label for="customText">你会怎么说？</label><textarea id="customText" maxlength="500" placeholder="你要说的话或要做的事"></textarea><p id="customNote" class="fine" role="status">AI 会根据你写的话，给出${escapeHTML(name)}的反应。</p><div class="sheet-actions">${button('就这么说','send','next-btn')}${button('返回','cancel','retry')}</div>`;
     document.getElementById('customText').focus();
+  }
+  // The parent only writes; the AI works out the type and the child's reaction.
+  async function sendOwn() {
+    const box = document.getElementById('customText'), note = document.getElementById('customNote'), send = panel.querySelector('[data-action="send"]');
+    const text = box.value.trim();
+    if (!text) { box.focus(); return; }
+    box.readOnly = send.disabled = true; send.textContent = '请稍等……'; note.textContent = `${name}在听你说……`;
+    const here = () => box.isConnected && G.phase === 'choose';
+    try {
+      const r = await judgeOwnWords({ scene: named(info()?.summary || variant().intro), childLine: speech(), text }, { stage, name }, { timeoutMs: 25000 });
+      if (here()) choose(r.level - 1, text, r.reply);
+    } catch {
+      if (!here()) return;
+      box.readOnly = send.disabled = false; send.textContent = '再试一次'; note.textContent = '网络有点慢，没有收到结果。你写的话还在，请再试一次。';
+    }
   }
   function nextRound() { round++; order = shuffle(); comparing = false; G.chosen = null; G.phase = 'choose'; run(['jump',11.6]); render(); }
   panel.oninput = event => {
@@ -487,13 +503,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
         history.pop(); comparing = false; G.chosen = null; G.phase = 'choose'; run(['jump',11.6]); render(); break;
       case 'custom': renderCustom(); break;
       case 'cancel': customOpen = false; render(); break;
-      case 'send': {
-        const text = document.getElementById('customText').value.trim();
-        const index = Number(document.getElementById('customStyle').value);
-        if (text) choose(index,text,index >= 0);
-        else document.getElementById('customText').focus();
-        break;
-      }
+      case 'send': sendOwn(); break;
       case 'download': {
         const blob = new Blob([JSON.stringify(journal,null,2)], {type:'application/json'});
         const url = URL.createObjectURL(blob);
@@ -575,7 +585,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       const t = targets(W);
       const k = 1 - Math.exp(-dt * 3);
       for (const key in emo) emo[key] += (t[key] - emo[key]) * k;
-      return ['intro','choose','react','analysis','custom-choose','custom-react','custom-analysis'].includes(G.phase) ? { ...emo, scene: G.phase.startsWith('custom-') ? 'own' : selected.id } : null;
+      return ['intro','choose','react','analysis','custom-choose','custom-react','custom-analysis'].includes(G.phase) ? { ...emo, scene: G.phase.startsWith('custom-') ? 'own' : selected.id, ...(talking() ? { mood: talk.lines[talk.i].mood, say: talk.lines[talk.i].who && stage !== 'infant' ? talk.lines[talk.i].text : '' } : {}) } : null;
     },
     update(t,W) {
       if (lastPhase !== G.phase) render();

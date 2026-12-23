@@ -5,7 +5,7 @@
 // 3) A similar practice case: the parent picks a response, explains why, and gets feedback
 //    on whether the reasoning used what they just learned.
 import { STAGES, STYLES, LENSES, getLens } from './parenting-model.js';
-import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798001812';
+import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798002188';
 import { getTheory, formatReference, THEORY_IDS } from './theory-library.js';
 import { theoryTag } from './evidence.js';
 import { pron, follow } from './pronoun.js';
@@ -42,8 +42,6 @@ follow(PRESETS, STEPS);
 const STEP_REQUIRED = { 1:['what'], 2:['parentDid'] };
 // Retry once on a timeout or a temporary Gemini 5xx ("high demand"); both usually clear within seconds.
 const withRetry = async fn => { try { return await fn({ timeoutMs: 45000 }); } catch (e) { if (!e?.timeout && !(e?.status >= 500)) throw e; if (!e?.timeout) await new Promise(r => setTimeout(r, 2500)); return fn({ timeoutMs: 50000 }); } };
-// One line of dialogue per sentence; a stop inside a quotation does not end the line
-export const sentences = text => String(text || '').split(/(?<=[。！？!?])(?![”」』’"。！？!?])/).map(t => t.trim()).filter(Boolean);
 const shuffle = () => { const r = [0,1,2,3,4]; for (let i = 4; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 
 // now(): the scene clock; onPick(level): optional custom reaction animation (defaults to timeline jumps).
@@ -248,7 +246,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     runAI('custom-practice-loading', opts => makePractice(intake, analysis, ctx(), pastPractice, opts), result => {
       practice = result; pastPractice.push(result.situation); order = shuffle();
       G.chosen = null; run(['jump', 11.6]);
-      talk?.('custom-choose', [...sentences(practice.situation).map(text => ({ text })), { who: `${name()}${stage() === 'infant' ? '的信号' : ''}`, text: practice.childLine }]);
+      talk?.('custom-choose', [...practice.beats, { mood: practice.childMood, who: `${name()}${stage() === 'infant' ? '的信号' : ''}`, text: practice.childLine }]);
       go('custom-choose');
     });
   }

@@ -632,6 +632,34 @@ export async function analyzeChoice(intake, understanding, choice, ctx = {}, opt
   return withOneRetry(async () => retryable(raw => sanitizeAnalysis(raw, { stage: ctx.stage, choiceLevel }))(await callGemini(body, { ...opts, config })));
 }
 
+// A reply the parent typed in a ready-made scene: the AI places it on the five levels and writes the child's reaction,
+// so the parent never has to label their own words.
+export async function judgeOwnWords({ scene, childLine, text }, ctx = {}, opts = {}) {
+  const name = childName(ctx);
+  const system = `${COMMON_RULES(name)}
+
+TASK: The parent typed what they would say or do in a practice scene.
+- level: the ONE response level (1–5) that fits their words best. Judge the words and the tone, not the length.
+- reply: how ${name} reacts right after, in one or two short sentences, at most 45 Chinese characters: realistic words (「」) and/or behavior for the age stage, consistent with the level. In narration call the parent “你”, never 妈妈 or 爸爸. It is only a reaction: no advice and no judgement of the parent.
+
+RESPONSE LEVELS:
+${levelsBlock()}
+
+STAGE:
+${lensBlock(ctx.stage)}`;
+  const body = {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: 'user', parts: [{ text: `Scene: ${scene}\n${name}: ${childLine}\nThe parent's response:\n<parent_response>\n${scrub(text)}\n</parent_response>\nReturn the JSON described in your instructions.` }] }],
+    generationConfig: { responseMimeType: 'application/json', temperature: 0.4, responseSchema: { type: 'OBJECT', properties: { level: { type: 'INTEGER', minimum: 1, maximum: 5 }, reply: schemaString() }, required: ['level', 'reply'], propertyOrdering: ['level', 'reply'] } },
+  };
+  const config = opts.config || await loadGeminiConfig();
+  return withOneRetry(async () => retryable(raw => {
+    const level = Number(raw?.level), reply = cap(raw?.reply, 120);
+    if (!(Number.isInteger(level) && level >= 1 && level <= 5) || !reply) throw new Error('没有得到结果，请再试一次。');
+    return { level, reply };
+  })(await callGemini(body, { ...opts, config })));
+}
+
 // ---------------------------------------------------------------------------
 // Learn, then practise: analyze the parent's own response, then a similar practice case
 // ---------------------------------------------------------------------------
@@ -642,20 +670,24 @@ export async function analyzeOwnResponse(intake, ctx = {}, opts = {}) {
   return analyzeChoice(intake, { question: str(intake.question) }, { text: str(intake.parentDid), level: null }, ctx, opts);
 }
 
+// The faces the child can show
+const FACES = ['happy', 'curious', 'sad', 'cry', 'sleepy'];
+const FACE_RULE = 'happy (smiling, playing, excited), curious (surprised, interested, puzzled), sad (hurt, worried, frustrated), cry (crying or screaming), sleepy (tired)';
 const PRACTICE_SCHEMA = {
   type: 'OBJECT',
   properties: {
     setting: schemaString(),
-    situation: schemaString(),
+    beats: { type: 'ARRAY', minItems: 2, maxItems: 3, items: { type: 'OBJECT', properties: { text: schemaString(), mood: { type: 'STRING', enum: FACES } }, required: ['text', 'mood'], propertyOrdering: ['text', 'mood'] } },
     childLine: schemaString(),
+    childMood: { type: 'STRING', enum: FACES },
     summary: schemaString(),
     options: {
       type: 'ARRAY', minItems: 5, maxItems: 5,
       items: { type: 'OBJECT', properties: { level: { type: 'INTEGER', minimum: 1, maximum: 5 }, text: schemaString() }, required: ['level', 'text'], propertyOrdering: ['level', 'text'] },
     },
   },
-  required: ['setting', 'situation', 'childLine', 'summary', 'options'],
-  propertyOrdering: ['setting', 'situation', 'childLine', 'summary', 'options'],
+  required: ['setting', 'beats', 'childLine', 'childMood', 'summary', 'options'],
+  propertyOrdering: ['setting', 'beats', 'childLine', 'childMood', 'summary', 'options'],
 };
 
 export function buildPracticeRequest(intake, analysis, ctx = {}, previous = []) {
@@ -667,8 +699,9 @@ export function buildPracticeRequest(intake, analysis, ctx = {}, previous = []) 
 TASK: Write ONE new practice case so the parent can try what they just learned.
 - It must be SIMILAR to the parent's real moment (same kind of challenge, same age stage) and happen in the SAME PLACE the parent described, but with a DIFFERENT trigger or event. Never move it to another place. ${previous.length ? `Do not repeat these earlier practice cases: ${previous.map(p => `「${p}」`).join('；')}.` : ''}
 - setting: a short label (2–6 characters) for that same place.
-- situation: 2–3 short sentences describing what just happened, in order, ending right before the parent must respond. Do not include the words in childLine.
-- childLine: ${name}'s exact words or behavior at that moment, realistic for the age stage. At most 30 Chinese characters, with no new events: those belong in situation.
+- beats: 2–3 story lines, one short sentence each, telling in order what just happened, ending right before the parent must respond. Do not include the words in childLine. mood is ${name}'s face during that line: ${FACE_RULE}. Let the face change as the story turns; neighbouring lines should differ.
+- childLine: ${name}'s exact words or behavior at that moment, realistic for the age stage. At most 30 Chinese characters, with no new events: those belong in beats.
+- childMood: ${name}'s face while saying childLine, from the same list.
 - summary: one sentence of at most 40 Chinese characters that sums up what happened, including what ${name} wants.
 - options: exactly five responses, one for each level 1–5, in the parent's first-person words, at most 50 characters each, clearly different from one another. Level 5 is a spoken threat of physical punishment only, never actual violence.
 
@@ -693,9 +726,11 @@ export function sanitizePractice(raw) {
   const options = (Array.isArray(raw.options) ? raw.options : []).map(o => ({ level: Number(o?.level), text: cap(o?.text, 200) }));
   for (let l = 1; l <= 5; l++) if (options.filter(o => o.level === l).length !== 1) throw new Error('练习题的选项不完整，请再试一次。');
   if (options.some(o => o.text.length < 4 || /[：:]$/.test(o.text))) throw new Error('练习题的选项不完整，请再试一次。');
-  const situation = cap(raw.situation, 400), childLine = cap(raw.childLine, 200);
+  const face = m => (FACES.includes(m) ? m : 'sad');
+  const beats = (Array.isArray(raw.beats) ? raw.beats : []).map(b => ({ text: cap(b?.text, 160), mood: face(b?.mood) })).filter(b => b.text).slice(0, 3);
+  const situation = beats.map(b => b.text).join(''), childMood = face(raw.childMood), childLine = cap(raw.childLine, 200);
   if (!situation || !childLine) throw new Error('AI 没有给出练习题，请再试一次。');
-  return { setting: cap(raw.setting, 40) || '练习', situation, childLine, summary: cap(raw.summary, 90) || situation, options: options.sort((a, b) => a.level - b.level) };
+  return { setting: cap(raw.setting, 40) || '练习', situation, beats, childLine, childMood, summary: cap(raw.summary, 90) || situation, options: options.sort((a, b) => a.level - b.level) };
 }
 
 export async function makePractice(intake, analysis, ctx = {}, previous = [], opts = {}) {
