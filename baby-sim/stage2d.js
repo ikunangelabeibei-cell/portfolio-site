@@ -1,7 +1,7 @@
 // The room, the baby and everything about where they sit on the page.
 // The Three.js canvas stays on top and only draws the props (blocks, milk, bed, teddy, cart).
 import { PLACES, placeFor } from './places.js';
-import { createBaby } from './baby2d.js?v=1798006260';
+import { createBaby } from './baby2d.js?v=1798006468';
 
 const DIR = new URL('../baby-sim-zh/baby/', import.meta.url).href;
 // Backgrounds, and where the child sits in each one

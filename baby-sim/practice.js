@@ -1,10 +1,10 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { STAGES, STYLES, LENSES, SCENARIOS, SOURCES, getLens, getVariant, checkpointDirection, imaginedPerspective, responseExplanation, repairSuggestion } from './parenting-model.js';
-import { SCENE_INFO, STAGE_INFO, openingMoods, opener, ON_SCREEN } from './scene-content.js?v=1798006260';
+import { SCENE_INFO, STAGE_INFO, openingMoods, opener, ON_SCREEN } from './scene-content.js?v=1798006468';
 export { STAGES, SCENARIOS } from './parenting-model.js';
-import { createCustomMode } from './custom-ui.js?v=1798006260';
-import { LEVEL_SHORT, bullets, typesButton, typesPanel, toggleTypes, lead, basis, honestNote } from './analysis-parts.js?v=1798006260';
-import { judgeOwnWords, makeNextRound } from './custom-scenario.js?v=1798006260';
+import { createCustomMode } from './custom-ui.js?v=1798006468';
+import { LEVEL_SHORT, bullets, typesButton, typesPanel, toggleTypes, lead, basis, honestNote } from './analysis-parts.js?v=1798006468';
+import { judgeOwnWords, makeNextRound } from './custom-scenario.js?v=1798006468';
 import { theoryTag, FRAMEWORKS } from './evidence.js';
 import { THEORY_IDS } from './theory-library.js';
 
@@ -498,16 +498,19 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     box.readOnly = send.disabled = true; send.textContent = 'One moment…'; note.textContent = `${name} is listening…`;
     const here = () => box.isConnected && G.phase === 'choose';
     try {
-      const r = await judgeOwnWords({ scene: story[round]?.summary || named(info()?.summary || variant().intro), childLine: speech(), text }, { stage, name }, { timeoutMs: 25000 });
+      const r = await twice(opts => judgeOwnWords({ scene: story[round]?.summary || named(info()?.summary || variant().intro), childLine: speech(), text }, { stage, name }, opts));
       if (here()) choose(r.level - 1, text, r.reply);
     } catch {
       if (!here()) return;
       box.readOnly = send.disabled = false; send.textContent = 'Try again'; note.textContent = 'The connection is slow and no result came back. Your words are still here. Please try again.';
     }
   }
+  // Answers normally take 5–6 seconds, so give up on a stuck request early and ask once more
+  const twice = async ask => { try { return await ask({ timeoutMs: 14000 }); } catch { return ask({ timeoutMs: 25000 }); } };
   const writeNext = () => {
-    const job = makeNextRound({ scene: named(info()?.summary || variant().intro), onScreen: ON_SCREEN[selected.id] || '', last: round + 1 === turnLimit - 1,
-      history: history.map(h => ({ prompt: h.prompt, text: h.text, reply: h.reply, level: STYLES.findIndex(s => s.id === h.approach) + 1 })) }, { stage, name }, { timeoutMs: 30000 });
+    const input = { scene: named(info()?.summary || variant().intro), onScreen: ON_SCREEN[selected.id] || '', last: round + 1 === turnLimit - 1,
+      history: history.map(h => ({ prompt: h.prompt, text: h.text, reply: h.reply, level: STYLES.findIndex(s => s.id === h.approach) + 1 })) }, who = { stage, name };
+    const job = twice(opts => makeNextRound(input, who, opts));
     job.catch(() => {});
     return job;
   };
