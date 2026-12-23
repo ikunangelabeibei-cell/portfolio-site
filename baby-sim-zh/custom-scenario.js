@@ -648,13 +648,14 @@ const PRACTICE_SCHEMA = {
     setting: schemaString(),
     situation: schemaString(),
     childLine: schemaString(),
+    summary: schemaString(),
     options: {
       type: 'ARRAY', minItems: 5, maxItems: 5,
       items: { type: 'OBJECT', properties: { level: { type: 'INTEGER', minimum: 1, maximum: 5 }, text: schemaString() }, required: ['level', 'text'], propertyOrdering: ['level', 'text'] },
     },
   },
-  required: ['setting', 'situation', 'childLine', 'options'],
-  propertyOrdering: ['setting', 'situation', 'childLine', 'options'],
+  required: ['setting', 'situation', 'childLine', 'summary', 'options'],
+  propertyOrdering: ['setting', 'situation', 'childLine', 'summary', 'options'],
 };
 
 export function buildPracticeRequest(intake, analysis, ctx = {}, previous = []) {
@@ -664,10 +665,11 @@ export function buildPracticeRequest(intake, analysis, ctx = {}, previous = []) 
   const system = `${COMMON_RULES(name)}
 
 TASK: Write ONE new practice case so the parent can try what they just learned.
-- It must be SIMILAR to the parent's real moment (same kind of challenge, same age stage) but a DIFFERENT concrete situation (different place or trigger). ${previous.length ? `Do not repeat these earlier practice cases: ${previous.map(p => `「${p}」`).join('；')}.` : ''}
-- setting: a short place label (2–6 characters).
-- situation: 2–3 short sentences describing what just happened, ending right before the parent must respond.
-- childLine: ${name}'s exact words or behavior at that moment, realistic for the age stage.
+- It must be SIMILAR to the parent's real moment (same kind of challenge, same age stage) and happen in the SAME PLACE the parent described, but with a DIFFERENT trigger or event. Never move it to another place. ${previous.length ? `Do not repeat these earlier practice cases: ${previous.map(p => `「${p}」`).join('；')}.` : ''}
+- setting: a short label (2–6 characters) for that same place.
+- situation: 2–3 short sentences describing what just happened, in order, ending right before the parent must respond. Do not include the words in childLine.
+- childLine: ${name}'s exact words or behavior at that moment, realistic for the age stage. At most 30 Chinese characters, with no new events: those belong in situation.
+- summary: one sentence of at most 40 Chinese characters that sums up what happened, including what ${name} wants.
 - options: exactly five responses, one for each level 1–5, in the parent's first-person words, at most 50 characters each, clearly different from one another. Level 5 is a spoken threat of physical punishment only, never actual violence.
 
 RESPONSE LEVELS:
@@ -693,7 +695,7 @@ export function sanitizePractice(raw) {
   if (options.some(o => o.text.length < 4 || /[：:]$/.test(o.text))) throw new Error('练习题的选项不完整，请再试一次。');
   const situation = cap(raw.situation, 400), childLine = cap(raw.childLine, 200);
   if (!situation || !childLine) throw new Error('AI 没有给出练习题，请再试一次。');
-  return { setting: cap(raw.setting, 40) || '练习', situation, childLine, options: options.sort((a, b) => a.level - b.level) };
+  return { setting: cap(raw.setting, 40) || '练习', situation, childLine, summary: cap(raw.summary, 90) || situation, options: options.sort((a, b) => a.level - b.level) };
 }
 
 export async function makePractice(intake, analysis, ctx = {}, previous = [], opts = {}) {

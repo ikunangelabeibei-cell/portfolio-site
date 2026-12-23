@@ -5,10 +5,11 @@
 // 3) A similar practice case: the parent picks a response, explains why, and gets feedback
 //    on whether the reasoning used what they just learned.
 import { STAGES, STYLES, LENSES, getLens } from './parenting-model.js';
-import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js';
+import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798001812';
 import { getTheory, formatReference, THEORY_IDS } from './theory-library.js';
 import { theoryTag } from './evidence.js';
 import { pron, follow } from './pronoun.js';
+import { knownPlace } from './places.js';
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DRAFT_KEY = 'baby-sim-custom-draft-zh';
@@ -41,10 +42,12 @@ follow(PRESETS, STEPS);
 const STEP_REQUIRED = { 1:['what'], 2:['parentDid'] };
 // Retry once on a timeout or a temporary Gemini 5xx ("high demand"); both usually clear within seconds.
 const withRetry = async fn => { try { return await fn({ timeoutMs: 45000 }); } catch (e) { if (!e?.timeout && !(e?.status >= 500)) throw e; if (!e?.timeout) await new Promise(r => setTimeout(r, 2500)); return fn({ timeoutMs: 50000 }); } };
+// One line of dialogue per sentence; a stop inside a quotation does not end the line
+export const sentences = text => String(text || '').split(/(?<=[。！？!?])(?![”」』’"。！？!?])/).map(t => t.trim()).filter(Boolean);
 const shuffle = () => { const r = [0,1,2,3,4]; for (let i = 4; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 
 // now(): the scene clock; onPick(level): optional custom reaction animation (defaults to timeline jumps).
-export function createCustomMode({ G, run, getStage, setStage, getName, setName, addJournal, rerender, now = () => performance.now() / 1000, onPick = null }) {
+export function createCustomMode({ G, run, getStage, setStage, getName, setName, addJournal, rerender, now = () => performance.now() / 1000, onPick = null, talk = null }) {
   let intake = {};
   try { intake = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || '{}') || {}; } catch { intake = {}; }
   // presetStage is set while the fields still hold an untouched example, so changing age swaps the example.
@@ -123,7 +126,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
   }
   const LOADING = {
     'custom-loading': ['正在分析你的回应……', `正在对照 ${THEORY_IDS.length} 篇核对过的研究文献，评估你的回应对孩子发展的影响，并给出更好的说法。大约 10–20 秒。`],
-    'custom-practice-loading': ['正在出一道练习题……', '会是一个和你的情况相似、但不一样的场景：在新情境里练习，才能真正掌握。'],
+    'custom-practice-loading': ['正在出一道练习题……', '还是在你写的那个地方，换一件相似的事：在新情境里练习，才能真正掌握。'],
     'custom-feedback-loading': ['正在看你的答案……', '会分别评估你选的回应和你写的理由，看是否用上了刚学到的原则。'],
   };
   function loadingHTML() {
@@ -133,10 +136,8 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
   // Practice, step 1: a similar case and five responses (keys A–E also work).
   function practiceHTML() {
     const pr = practice;
-    return `<div class="eyebrow">练习题 · 第 1 步（共 2 步）</div><h2>换个场景，试试刚学的</h2>
-      <p class="field-hint step-hint">读一下情况，选一个你觉得最好的回应。下一步要写为什么。</p>
-      <p class="scene-summary">${escapeHTML(pr.situation)}</p>
-      <blockquote class="custom-line"><small>${escapeHTML(name())}${stage() === 'infant' ? '的信号' : '说'}</small>${escapeHTML(pr.childLine)}</blockquote>
+    return `<div class="eyebrow">练习题 · 第 1 步（共 2 步）</div><h2>换一件事，试试刚学的</h2>
+      <p class="field-hint step-hint">选一个你觉得最好的回应。下一步要写为什么。</p>
       ${order.map((i, pos) => `<button class="opt dialogue-choice" data-cchoice="${i}"><b>${String.fromCharCode(65 + pos)}</b><span>${escapeHTML(pr.options[i].text)}</span></button>`).join('')}
       ${theoryTag('在新情境中练习并获得即时反馈，能增强家长的自我效能感：相信自己下次也做得到。', ['bandura'])}`;
   }
@@ -247,6 +248,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     runAI('custom-practice-loading', opts => makePractice(intake, analysis, ctx(), pastPractice, opts), result => {
       practice = result; pastPractice.push(result.situation); order = shuffle();
       G.chosen = null; run(['jump', 11.6]);
+      talk?.('custom-choose', [...sentences(practice.situation).map(text => ({ text })), { who: `${name()}${stage() === 'infant' ? '的信号' : ''}`, text: practice.childLine }]);
       go('custom-choose');
     });
   }
@@ -279,7 +281,14 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     start() { errors = {}; step = 0; if (isEmpty() || untouched()) loadPreset(); go('custom-intake'); },
     isCustom: phase => String(phase).startsWith('custom-'),
     childLine: () => (G.phase === 'custom-choose' ? practice?.childLine : analysis?.childLine) || '',
-    place: () => !['custom-intake', 'custom-loading', 'custom-analysis', 'custom-practice-loading'].includes(G.phase) && practice?.setting ? practice.setting : String(intake.where || ''),
+    // The background follows the place the parent wrote; if that names no known place, the practice case or the story itself may.
+    place() {
+      const drill = ['custom-choose', 'custom-why', 'custom-feedback-loading', 'custom-feedback'].includes(G.phase) ? practice?.setting : '';
+      const where = knownPlace(intake.where);
+      const texts = ['room', 'living'].includes(where) ? [drill, intake.where] : [intake.where, drill, intake.what];
+      return String(texts.find(knownPlace) || '');
+    },
+    recap: () => ['custom-choose', 'custom-why'].includes(G.phase) && practice ? { title: practice.setting, text: practice.summary, line: practice.childLine, who: name() } : null,
     setting: () => (G.phase === 'custom-choose' ? practice?.setting : analysis?.setting) || '我的真实情境',
     html() {
       switch (G.phase) {

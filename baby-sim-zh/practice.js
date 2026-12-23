@@ -2,7 +2,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { STAGES, STYLES, LENSES, SCENARIOS, SOURCES, getLens, getVariant, checkpointDirection, imaginedPerspective, responseExplanation, repairSuggestion } from './parenting-model.js';
 import { SCENE_INFO, STAGE_INFO } from './scene-content.js';
 export { STAGES, SCENARIOS } from './parenting-model.js';
-import { createCustomMode } from './custom-ui.js';
+import { createCustomMode } from './custom-ui.js?v=1798001812';
 import { theoryTag, FRAMEWORKS } from './evidence.js';
 import { THEORY_IDS } from './theory-library.js';
 
@@ -95,16 +95,20 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   panel.id = 'practice';
   panel.setAttribute('aria-label', '宝宝模拟器');
   document.getElementById('ui').append(panel);
-  // Heads-up display and narration caption sit over the 3D scene.
+  // The heads-up display sits over the scene.
   const hud = document.createElement('div');
   hud.id = 'hud';
-  const caption = document.createElement('div');
-  caption.id = 'sceneCaption'; caption.setAttribute('aria-hidden', 'true');
   // Game-style dialogue layer: the parent's own bubble, a floating reaction burst, and a thought cloud over the child.
   const youBubble = document.createElement('div'); youBubble.id = 'youBubble'; youBubble.className = 'say-bubble you';
   const burst = document.createElement('div'); burst.id = 'burst'; burst.setAttribute('aria-hidden', 'true');
   const thought = document.createElement('div'); thought.id = 'thought'; thought.setAttribute('aria-hidden', 'true');
-  document.getElementById('ui').append(hud, caption, youBubble, burst, thought);
+  // The opening is told one line at a time; afterwards a short recap stays in the top-left corner.
+  const talkBox = document.createElement('section'); talkBox.id = 'talk'; talkBox.hidden = true; talkBox.setAttribute('aria-label', '对话');
+  const recapBox = document.createElement('aside'); recapBox.id = 'recap'; recapBox.hidden = true; recapBox.setAttribute('aria-label', '刚才发生的事');
+  let talk = null;
+  const startTalk = (phase, lines) => { talk = { phase, lines, i: 0 }; };
+  const talking = () => !!talk && talk.phase === G.phase;
+  document.getElementById('ui').append(hud, youBubble, burst, thought, talkBox, recapBox);
   const NEED_ICON = { milk: '🥛', bed: '🌙', store: '🍫', tower: '🧱', share: '🧸' };
   let burstShownFor = -1;
   const header = document.createElement('header');
@@ -143,7 +147,8 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     getStage: () => stage, setStage: value => { stage = value; if (!selected.variants[stage]) selected = SCENARIOS.find(s => s.variants[stage]); },
     getName: () => name, setName: saveName,
     addJournal: entry => { journal.push(entry); journal = journal.slice(-30); save(); },
-    rerender: () => render(), now: () => clock.now(), onPick: level => { sound.cue(`level${level}`); run(['jump', 11.6]); } });
+    rerender: () => render(), now: () => clock.now(), onPick: level => { sound.cue(`level${level}`); run(['jump', 11.6]); },
+    talk: (phase, lines) => startTalk(phase, lines) });
   const customEntry = '<button class="custom-entry" data-action="custom-start"><span aria-hidden="true">✍️</span><span><b>我的真实情境</b><small>写下一个让你觉得难办的真实时刻，练习一下，并获得有研究依据的反馈</small></span><span class="scene-arrow" aria-hidden="true">›</span></button>';
   const button = (text, action, css = 'opt') => `<button class="${css}" data-action="${action}">${text}</button>`;
   const named = text => String(text).replaceAll('Mia', name).replaceAll('朵朵', name);
@@ -213,6 +218,41 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   let designFrom = 'library';
   const welcome = () => goTo('welcome');
   const library = () => goTo('library');
+  // The tower stands until the line that says it fell.
+  const TOWER_FALL = 5.9;
+  const towerFalls = () => selected.id === 'tower' && ['toddler','preschool'].includes(stage);
+  function nextLine(skipAll = false) {
+    if (!talking()) return;
+    if (!skipAll && talk.i < talk.lines.length - 1) {
+      talk.i++;
+      if (G.phase === 'intro' && talk.i === 1 && towerFalls()) run(['jump', TOWER_FALL], ['play', 11.6]);
+      renderTalk(); return;
+    }
+    talk = null;
+    if (G.phase === 'intro') { run(['jump', 11.6]); G.phase = 'choose'; }
+    render();
+    panel.querySelector('h2')?.focus({ preventScroll: true });
+  }
+  function renderTalk() {
+    talkBox.hidden = !talking(); document.body.toggleAttribute('data-talking', talking());
+    if (!talking()) return;
+    const { lines, i } = talk, line = lines[i], last = i === lines.length - 1;
+    talkBox.innerHTML = `<p class="talk-step">${G.phase === 'intro' ? '第 1 步 / 共 4 步' : '练习题'} · 看看发生了什么</p>
+      ${line.who ? `<p class="talk-who">${escapeHTML(line.who)}</p>` : ''}<p class="talk-text" aria-live="polite">${escapeHTML(line.text)}</p>
+      <div class="talk-foot"><span class="talk-dots" aria-label="第 ${i + 1} 句，共 ${lines.length} 句">${lines.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</span>${last ? '' : '<button class="text-button" data-talk="skip">跳过</button>'}<button class="next-btn" data-talk="next">${last ? '选择回应 →' : '继续 →'}</button></div>`;
+    talkBox.querySelector('.next-btn').focus({ preventScroll: true });
+  }
+  talkBox.onclick = event => { const b = event.target.closest('[data-talk]'); if (!b) return; sound.click(); nextLine(b.dataset.talk === 'skip'); };
+  function renderRecap() {
+    const r = talking() ? null : custom.isCustom(G.phase) ? custom.recap() : ['choose','react'].includes(G.phase) ? { title: variant().name, text: named(info()?.summary || variant().intro), tip: info() ? named(info().need) : '', lens: lens().title } : null;
+    recapBox.hidden = !r;
+    if (!r) return;
+    const html = `<p class="recap-head"><b>${escapeHTML(r.title)}</b><small>刚才发生的事</small></p><p>${escapeHTML(r.text)}</p>${r.line ? `<p class="recap-line"><b>${escapeHTML(r.who)}：</b>${escapeHTML(r.line)}</p>` : ''}${r.tip ? `<p class="recap-tip"><b>💡 提示</b> ${escapeHTML(r.tip)}</p>` : ''}${r.lens ? `<p class="recap-lens">发展视角：${escapeHTML(r.lens)}（Erikson, 1950）</p>` : ''}`;
+    recapBox.innerHTML = html;
+    if (G.phase !== 'react') { const copy = document.createElement('div'); copy.className = 'recap-inline'; copy.innerHTML = html; panel.querySelector('h2')?.closest('.step-head')?.after(copy) ?? panel.querySelector('h2')?.after(copy); }   // phones show it inside the panel
+  }
+  // The recap fills the free space to the left of the panel.
+  const fitRecap = () => { if (recapBox.hidden) return; const free = panel.getBoundingClientRect().left - recapBox.offsetLeft - 20; recapBox.style.maxWidth = Math.max(220, Math.min(560, free)) + 'px'; };
   function start(id, nextStage = stage) {
     const scenario = SCENARIOS.find(item => item.id === id);
     if (!scenario?.variants[nextStage]) return;
@@ -227,9 +267,10 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     store.set(SEEN_KEY, '1');
     decorate();
     G.phase = 'intro';
+    startTalk('intro', [...(info()?.beats || [variant().intro]).map(text => ({ text: named(text) })), { who: `${name}${stage === 'infant' ? '的信号' : ''}`, text: speech() }]);
     introAt = clock.now();
     // The opening plays and waits for the visitor instead of switching to the choices on its own.
-    run(['jump', selected.id === 'tower' && ['toddler','preschool'].includes(stage) ? -1.6 : 7.9], ['play', 11.6]);
+    if (towerFalls()) run(['jump', -1.6], ['play', TOWER_FALL]); else run(['jump', 7.9], ['play', 11.6]);
     render();
   }
   function choose(index, text, selfSelected = false) {
@@ -347,7 +388,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     const inApp = !['title','create'].includes(G.phase);
     header.querySelector('.header-actions').hidden = !inApp;
     nav.setAttribute('aria-current', G.phase === 'library' ? 'page' : 'false');
-    panel.hidden = !inApp;
+    panel.hidden = !inApp || talking();
     if (custom.isCustom(G.phase)) panel.innerHTML = custom.html();
     // The child card: name, age and a big "dress up" button, shown on the home page and the scene list.
     const babyCard = () => `<div class="baby-card"><span class="baby-ava" aria-hidden="true">👶</span><div class="baby-id"><label for="characterName">宝宝的名字</label><input id="characterName" maxlength="24" value="${escapeHTML(name)}" autocomplete="off"><small>${escapeHTML(stageInfo(stage).short)} · ${escapeHTML(stageInfo(stage).ages)} 岁</small></div>${button('👗 重新打扮','design','dress-btn')}</div>`;
@@ -372,11 +413,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       </section>
       ${theoryTag('场景按孩子所处的发展阶段设计：每个阶段有不同的核心成长任务，同一种回应在不同年龄的效果也不同。', ['erikson'])}
       <p class="fine lib-foot">依据 ${THEORY_IDS.length} 篇核对过的研究文献 · ${button('研究依据','research','text-button inline')} · ${button(soundOn ? '声音：开' : '声音：关','sound-toggle','text-button inline')} · <a class="text-button inline" href="../baby-sim/" lang="en">English</a><br>哈佛大学教育研究生院独立研究项目，仅供学习参考。</p>`;
-    if (G.phase === 'intro') panel.innerHTML = `
-      ${stepHead(1, '看看发生了什么', '读一下情况，想好了就点下面的按钮。')}
-      ${info() ? `<p class="scene-summary">${escapeHTML(named(info().summary))}</p><p class="need-line"><b>💡 提示</b> ${escapeHTML(named(info().need))}</p>` : ''}
-      ${theoryTag(`发展视角：${escapeHTML(lens().title)}。这是${escapeHTML(stageInfo(stage).short)}阶段（${escapeHTML(stageInfo(stage).ages)} 岁）的核心成长任务。`, ['erikson'])}
-      ${button('想好了，选择回应 →','skip','next-btn big ready')}`;
+    if (G.phase === 'intro') panel.innerHTML = '';   // told in the dialogue box
     if (G.phase === 'choose') panel.innerHTML = `
       ${stepHead(2, '你会怎么回应？', '选一个最接近你平时做法的。没有标准答案。', turnLimit > 1 ? ` · 第 ${round + 1} 轮` : '')}
       <p class="child-line"><span>${escapeHTML(name)}</span>${escapeHTML(speech())}</p>
@@ -402,6 +439,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       if (heading) { if (!/BUTTON/.test(heading.tagName)) heading.tabIndex = -1; heading.focus({preventScroll:true}); }
     }
     if (custom.isCustom(G.phase)) custom.afterRender(phaseChanged);
+    renderRecap(); renderTalk();
   }
   function renderCustom() {
     customOpen = true;
@@ -424,7 +462,6 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     if (target.dataset.scenario) { start(target.dataset.scenario, target.dataset.stage || stage); return; }
     if (target.dataset.choice !== undefined) { choose(Number(target.dataset.choice)); return; }
     switch (target.dataset.action) {
-      case 'skip': run(['jump',11.6]); G.phase = 'choose'; render(); break;
       case 'library': library(); break;
       case 'welcome': welcome(); break;
       case 'research': G.phase = 'research'; render(); break;
@@ -479,6 +516,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     if (where === 'sound') { const on = sound.toggle(); soundBtn.innerHTML = on ? ICON.soundOn : ICON.soundOff; soundBtn.setAttribute('aria-label', on ? '关闭声音' : '打开声音'); }
   };
   document.addEventListener('keydown', event => {
+    if (talking()) return;
     if (G.phase === 'custom-choose' && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey && !['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName)) { const p = 'abcde'.indexOf(event.key.toLowerCase()); if (p >= 0) custom.chooseByKey(p); return; }
     if (G.phase !== 'choose' || customOpen || event.repeat || event.metaKey || event.ctrlKey || event.altKey || ['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName)) return;
     const position = 'abcde'.indexOf(event.key.toLowerCase());
@@ -553,7 +591,8 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       hudKey = key;
       // Speech bubble over the child: their line while choosing, their reply after a response.
       const reply = active()?.reply;
-      const bubbleText = G.phase === 'custom-choose' && !custom.writing() ? custom.childLine() : G.phase === 'choose' && !customOpen ? speech() : G.phase === 'react' && reply && W > replyAt ? reply : '';
+      fitRecap();
+      const bubbleText = talking() ? '' : G.phase === 'custom-choose' && !custom.writing() ? custom.childLine() : G.phase === 'choose' && !customOpen ? speech() : G.phase === 'react' && reply && W > replyAt ? reply : '';
       show(ui.bubble, !!bubbleText);
       if (bubbleText && ui.bubble.textContent !== bubbleText) ui.bubble.textContent = bubbleText;
       // Your words as a second bubble, then a +/- burst once the child reacts.
@@ -573,11 +612,6 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       const wantThought = ['intro', 'choose'].includes(G.phase) && !customOpen && ui.bubble.classList.contains('show');
       thought.classList.toggle('show', wantThought);
       if (wantThought) { thought.textContent = NEED_ICON[selected.id] || '💭'; thought.style.left = ui.bubble.style.left; thought.style.top = ui.bubble.style.top; }
-      // Opening narration plays as captions over the scene.
-      const beats = G.phase === 'intro' ? (info()?.beats || [variant().intro]).map(named) : [];
-      const beat = beats[Math.min(beats.length - 1, Math.floor((W - introAt - 0.2) / 1.8))];
-      if (caption.textContent !== (beat || '')) caption.textContent = beat || '';
-      caption.classList.toggle('show', !!beat && W - introAt > 0.2);
       props.visible = ['intro','choose','react','analysis'].includes(G.phase) && selected.id !== 'tower';
       blocks.forEach(block => { block.visible = ['intro','choose','react','analysis'].includes(G.phase) && selected.id === 'tower'; });
       if (selected.id === 'milk' && props.visible && ['react','analysis'].includes(G.phase) && ['level1','level2'].includes(active()?.approach)) props.children.at(-1).scale.setScalar(Math.max(.15,1-(W-G.pickAt)*.15));

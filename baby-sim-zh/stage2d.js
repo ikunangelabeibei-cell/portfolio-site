@@ -1,20 +1,13 @@
 // The room, the baby and everything about where they sit on the page.
 // The Three.js canvas stays on top and only draws the props (blocks, milk, bed, teddy, cart).
-import { createBaby } from './baby2d.js?v=1798000960';
+import { PLACES, placeFor } from './places.js';
+import { createBaby } from './baby2d.js?v=1798001812';
 
 const DIR = new URL('./baby/', import.meta.url).href;
 // Backgrounds, and where the child sits in each one
-const HOME = { x: .547, y: .85 }, SPOTS = { car: { x: .5, y: .9 }, store: { x: .46, y: .85 }, restaurant: { x: .5, y: .87 }, park: { x: .48, y: .86 } };
-// What the parent typed about the place decides the background; anything unknown stays in the child's own room.
-const PLACES = [
-  ['store', /超市|商店|便利店|商场|收银|购物/], ['car', /车上|车里|开车|汽车|安全座椅|后座/], ['school', /幼儿园|托班|托儿所|学校|放学|校门|教室|接孩子/],
-  ['room', /卧室|房间|小床|婴儿床|床上/], ['kitchen', /厨房|餐桌|家里吃饭/], ['restaurant', /餐厅|饭店|餐馆|饭馆|咖啡|快餐/], ['playground', /游乐场|游乐园|滑梯|秋千|沙坑|沙池|操场/],
-  ['clinic', /医院|诊所|医生|打针|体检|疫苗|牙科/], ['bath', /浴室|洗澡|卫生间|厕所|洗手间|刷牙|浴缸|马桶/], ['park', /公园|草地|户外|野餐|小区|楼下|路上|街|广场|外面/],
-  ['hall', /玄关|出门|门口|换鞋|穿鞋/], ['living', /客厅|沙发|在家|家里|奶奶家|外婆家|朋友家|亲戚/],
-];
+const HOME = { x: .547, y: .85 }, SPOTS = { car: { x: .5, y: .9, back: .14 }, store: { x: .46, y: .85 }, restaurant: { x: .5, y: .87 }, park: { x: .48, y: .86 } };
 const READY = new Set(['girl', 'boy', 'neutral', ...PLACES.map(p => p[0]).filter(n => n !== 'room')]);   // backgrounds that exist in ./baby/ as bg-<name>.webp
 const SCENE_BG = { store: 'store', milk: 'kitchen' };
-export const placeFor = text => PLACES.find(([, r]) => r.test(text))?.[0] || 'room';
 const OUTFIT = { strawberry: 'berry' }, HAIR = { bob: 'bowl', pigtails: 'bun' };
 const SCENES = ['intro', 'choose', 'react', 'analysis', 'custom-choose', 'custom-react', 'custom-analysis'];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -50,8 +43,11 @@ export function createStage(canvas) {
     if (p && p.width) { if (phone) { bottom = clamp(p.top, h * .3, h * .62); if (phase === 'create') x0 = w * .32; } else if (phase === 'create') x0 = p.right; else x1 = p.left; }
     if (!phone && x1 - x0 < 240) { x0 = 0; x1 = w; }
     const wide = scene ? 1.5 : .8, free = x1 - x0;     // scenes leave room for the props beside the baby
-    const above = !scene ? 12 : !phone ? 116 : phase === 'intro' ? 128 : Math.max(48, document.getElementById('bubble').offsetHeight) + 6;     // and for the speech bubble above
-    const base = phone ? bottom - 6 : scene ? h - 112 : h * .93;   // in scenes the name plate sits below the baby
+    let above = !scene ? 12 : !phone ? 116 : phase === 'intro' ? 128 : Math.max(48, document.getElementById('bubble').offsetHeight) + 6;     // and for the speech bubble above
+    const talk = document.getElementById('talk')?.getBoundingClientRect(), recap = document.getElementById('recap')?.getBoundingClientRect();
+    if (talk?.height) { above = phone ? 14 : 24; if (phone) bottom = talk.top; }   // one line at a time: the dialogue box sits below the child
+    else if (recap?.height) above = recap.bottom - head + (scene ? Math.max(document.getElementById('bubble').offsetHeight + 24, 124) : 12);   // the recap sits above
+    const base = talk?.height ? talk.top - (phone ? 6 : 18) : phone ? bottom - 6 : scene ? h - 112 : h * .93;   // in scenes the name plate sits below the baby
     const size = Math.max(phone ? 120 : 240, Math.min(free / wide, (base - head - above) / .9, h * .82));
     const cx = x0 + (free - size * wide) / 2 + size * (scene ? .42 : .4);
     return { x: cx - size * .48, y: base - size * .95, s: size };
@@ -62,8 +58,9 @@ export function createStage(canvas) {
     const { x, y, s } = rect, w = innerWidth, h = innerHeight, cx = x + s * .48, fy = y + s * .86;
     if (box.dataset.s !== s.toFixed(1)) { box.dataset.s = s.toFixed(1); box.style.width = box.style.height = s + 'px'; shadow.style.width = s * .86 + 'px'; shadow.style.height = s * .15 + 'px'; }
     box.style.transform = `translate(${x}px,${y}px)`; shadow.style.transform = `translate(${cx - s * .43}px,${y + s * .85}px)`;
-    for (const im of rooms) { const RUG = im.spot || HOME;
-    const bh = Math.max(fy / RUG.y, w <= 700 ? 0 : (h - fy) / (1 - RUG.y),   // on phones the panel covers everything below the rug
+    const talkOpen = document.body.hasAttribute('data-talking');
+    for (const im of rooms) { const spot = im.spot || HOME, RUG = { x: spot.x, y: clamp(fy / h, spot.y - (spot.back || .09), spot.y) };   // sitting a little further back keeps more of the place in view
+    const bh = Math.max(fy / RUG.y, w <= 700 && !talkOpen ? 0 : (h - fy) / (1 - RUG.y),   // on phones the panel covers everything below the rug
       Math.max(cx / RUG.x, (w - cx) / (1 - RUG.x)) * 9 / 16, s * 1.45), bw = bh * 16 / 9;
       im.style.width = bw + 'px'; im.style.height = bh + 'px'; im.style.transform = `translate(${cx - RUG.x * bw}px,${fy - RUG.y * bh}px)`; }
   }
