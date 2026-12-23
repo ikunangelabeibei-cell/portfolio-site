@@ -490,3 +490,8 @@ body:is([data-phase="choose"],[data-phase="react"]) #recap { left:16px; }
 #practice:is([data-phase="custom-feedback"],[data-phase="custom-analysis"]) .analysis-actions button { width:100%; margin:0; padding:11px 8px; font-size:14px; }
 #practice:is([data-phase="custom-feedback"],[data-phase="custom-analysis"]) .analysis-actions .next-btn { grid-column:1 / -1; font-size:16px; }
 #practice[data-phase="custom-analysis"] .analysis-actions [data-action="c-save"] { grid-column:1 / -1; }
+/* Edit button in the top right corner, on the same line as the page label */
+#practice .head-row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; } #practice .head-row .eyebrow { margin:0; }
+#practice .edit-top { flex:none; width:auto; margin:0; padding:8px 14px; background:#fff; color:#a4501f; border:2px solid var(--rim); border-radius:999px; font:700 14px/1.2 var(--body); cursor:pointer; } #practice .edit-top:hover { background:#fde9c8; }
+#practice[data-phase="custom-feedback"] .analysis-actions [data-action="library"] { grid-column:1 / -1; }
+#practice[data-phase="custom-analysis"] .analysis-actions [data-action="c-save"] { grid-column:auto; }

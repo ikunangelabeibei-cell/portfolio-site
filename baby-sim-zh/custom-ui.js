@@ -5,11 +5,11 @@
 // 3) A similar practice case: the parent picks a response, explains why, and gets feedback
 //    on whether the reasoning used what they just learned.
 import { STAGES, STYLES, LENSES, getLens } from './parenting-model.js';
-import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798041091';
+import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798041392';
 import { getTheory, formatReference, THEORY_IDS } from './theory-library.js';
 import { theoryTag } from './evidence.js';
 import { pron, follow } from './pronoun.js';
-import { bullets, typesButton, typesPanel, lead, basis, honestNote } from './analysis-parts.js?v=1798041091';
+import { bullets, typesButton, typesPanel, lead, basis, honestNote } from './analysis-parts.js?v=1798041392';
 import { knownPlace } from './places.js';
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -155,12 +155,12 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
   function feedbackHTML() {
     const f = feedback, style = STYLES[practicePick.level - 1], best = practice.options.find(o => o.level === 1);
     const applied = { yes: ['👏 用上了刚学的', 'good'], partly: ['👍 用上了一部分', 'mixed'], no: ['💡 还可以再想想', 'bad'] }[f.applied];
-    return `<div class="eyebrow">练习题 · 反馈</div><h2>你的答案</h2>
+    return `<div class="head-row"><div class="eyebrow">练习题 · 反馈</div>${btn('✏️ 修改我的场景','c-edit','edit-top')}</div><h2>你的答案</h2>
       <section class="result-block"><h3>🏷️ 你选的回应 ${typesButton()}</h3>${typesPanel(style.id)}<div class="type-row"><span class="stylepill" style="--pill:${style.color}">${escapeHTML(style.name)}</span></div><p>${escapeHTML(practicePick.text)}</p>${bullets(escapeHTML(f.choiceFeedback))}
         ${practicePick.level !== 1 && best ? `<p class="better-pick"><b>最好的选项是：</b>${escapeHTML(best.text)}</p>` : ''}</section>
       <section class="result-block"><h3>✍️ 你的理由</h3><p class="reason-quote">“${escapeHTML(reason || '（没有写）')}”</p><p><span class="applied ${applied[1]}">${applied[0]}</span></p>${bullets(escapeHTML(f.reasonFeedback))}${citeInline(f.theoryId)}</section>
       <section class="result-block tip-block"><h3>📌 记住这一点</h3><p>${escapeHTML(f.tip)}</p></section>
-      <div class="analysis-actions">${btn(f.saved ? '已存进回忆 ✓' : '存进回忆','c-save-practice','next-btn', f.saved ? 'disabled' : '')}${btn('再练一题 →','c-practice','retry')}${btn('回到分析','c-back-analysis')}${btn('✏️ 修改我的场景','c-edit','retry')}${btn('退出，回到场景列表','library','retry')}</div>`;
+      <div class="analysis-actions">${btn(f.saved ? '已存进回忆 ✓' : '存进回忆','c-save-practice','next-btn', f.saved ? 'disabled' : '')}${btn('再练一题 →','c-practice','retry')}${btn('回到分析','c-back-analysis')}${btn('退出，回到场景列表','library','retry')}</div>`;
   }
   // Inline evidence: the research that backs a point sits right under it, with the finding and a link.
   function citeInline(id) {
@@ -192,7 +192,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
       const row = factor ? rows.find(r => r.f.id === pt.factorId) : null;
       return `<div class="evidence-point"><p class="plain-guide your-words">${pt.quote ? `你说：<b>“${escapeHTML(pt.quote)}”</b>` : '<b>你的整体回应</b>'}${factor ? `<span class="row-tag ${row?.f.direction || ''}">${row ? (DIRECTION[row.f.direction] || DIRECTION.mixed).arrow + ' ' : ''}${escapeHTML(factor.name)}</span>` : ''}</p>${bullets(escapeHTML(pt.text))}${citeInline(pt.theoryId)}</div>`;
     };
-    return `<div class="analysis-heading"><div class="eyebrow">结果 · 分析你的回应</div><h2>你的回应怎么样？</h2>${lead([['📊', `你的回应对${n}有<b>什么影响</b>`], ['💬', '有哪些<b>更好的说法</b>'], ['✏️', '最后<b>练一题</b>，巩固一下']])}</div>
+    return `<div class="analysis-heading"><div class="head-row"><div class="eyebrow">结果 · 分析你的回应</div>${btn('✏️ 修改我的场景','c-edit','edit-top')}</div><h2>你的回应怎么样？</h2>${lead([['📊', `你的回应对${n}有<b>什么影响</b>`], ['💬', '有哪些<b>更好的说法</b>'], ['✏️', '最后<b>练一题</b>，巩固一下']])}</div>
       ${a.safety !== 'none' || a.level === 5 ? SUPPORT + (a.safetyNote ? `<p class="scene-context">${escapeHTML(a.safetyNote)}</p>` : '') : ''}
       <div class="fb-row fb-child"><div class="ava">🧸</div><div><span class="who">${n}${stage() === 'infant' ? '的信号' : '说'}</span><div class="line">${escapeHTML(a.childLine)}</div></div></div>
       <div class="fb-row fb-you"><div class="ava">你</div><div><span class="who">你当时的回应</span><div class="line">${escapeHTML(choice.text)}</div></div></div>
@@ -205,7 +205,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
       <section class="practice-cta"><h3>✏️ 学完了，来练一题</h3><p>我们会出一个和你相似的新场景。你选一个回应，再说说为什么。</p>${btn('做一道练习题 →','c-practice','next-btn')}</section>
       <details class="factor-details references"><summary>📚 参考文献（${cited.length}）</summary>${theoryTag(`分析框架：MAPS 五级回应 × ${escapeHTML(lens().title)}。每条结论下方都标注了出处，引文逐字核对过原文。`, ['maps', 'erikson'])}<p class="practice-note">引用都来自核对过的资料库，AI 只负责解释怎么用到你的情况。引号里的原文都逐字核对过，中文是译文。</p><ol>${cited.map(id => { const t = getTheory(id); return `<li>${escapeHTML(formatReference(t))} <a href="${escapeHTML(t.url)}" target="_blank" rel="noopener">链接</a></li>`; }).join('')}</ol></details>
       ${FOOTER}
-      <div class="analysis-actions">${btn(saved ? '已存进回忆 ✓' : '存进回忆','c-save','retry', saved ? 'disabled' : '')}${btn('✏️ 修改我的场景','c-edit','retry')}${btn('🔄 重新填写','c-new','retry')}</div>`;
+      <div class="analysis-actions">${btn(saved ? '已存进回忆 ✓' : '存进回忆','c-save','retry', saved ? 'disabled' : '')}${btn('🔄 重新填写','c-new','retry')}</div>`;
   }
   function errorHTML() {
     return `<div class="eyebrow">出错了</div><h2>没能完成，再试一次吧</h2><p class="field-error" role="alert">${escapeHTML(message)}</p><div class="custom-actions">${retryAction ? btn('再试一次','c-again','next-btn') : ''}${btn('修改情况','c-edit')}${btn('回到场景列表','library','text-button')}</div>`;

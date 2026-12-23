@@ -5,11 +5,11 @@
 // 3) A similar practice case: the parent picks a response, explains why, and gets feedback
 //    on whether the reasoning used what they just learned.
 import { STAGES, STYLES, LENSES, getLens } from './parenting-model.js';
-import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798041090';
+import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798041392';
 import { getTheory, formatReference, THEORY_IDS } from './theory-library.js';
 import { theoryTag, cite } from './evidence.js';
 import { pron, follow } from './pronoun.js';
-import { bullets, typesButton, typesPanel, lead, basis, honestNote } from './analysis-parts.js?v=1798041090';
+import { bullets, typesButton, typesPanel, lead, basis, honestNote } from './analysis-parts.js?v=1798041392';
 import { knownPlace } from './places.js';
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -155,12 +155,12 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
   function feedbackHTML() {
     const f = feedback, style = STYLES[practicePick.level - 1], best = practice.options.find(o => o.level === 1);
     const applied = { yes: ['Applied what you learned', 'good'], partly: ['Partly applied', 'mixed'], no: ['Worth another look', 'bad'] }[f.applied];
-    return `<div class="eyebrow">Practice · Feedback</div><h2>Your answer</h2>
+    return `<div class="head-row"><div class="eyebrow">Practice · Feedback</div>${btn('✏️ Edit my situation','c-edit','edit-top')}</div><h2>Your answer</h2>
       <section class="result-block"><h3>🏷️ The response you chose ${typesButton()}</h3>${typesPanel(style.id)}<div class="type-row"><span class="stylepill" style="--pill:${style.color}">${escapeHTML(style.name)}</span></div><p>${escapeHTML(practicePick.text)}</p>${bullets(escapeHTML(f.choiceFeedback))}
         ${practicePick.level !== 1 && best ? `<p class="better-pick"><b>The strongest option was:</b> ${escapeHTML(best.text)}</p>` : ''}</section>
       <section class="result-block"><h3>✍️ Your reasoning</h3><p class="reason-quote">“${escapeHTML(reason || '(no reason given)')}”</p><p><span class="applied ${applied[1]}">${applied[0]}</span></p>${bullets(escapeHTML(f.reasonFeedback))}${citeInline(f.theoryId)}</section>
       <section class="result-block tip-block"><h3>📌 Remember this</h3><p>${escapeHTML(f.tip)}</p></section>
-      <div class="analysis-actions">${btn(f.saved ? 'Saved to Memories ✓' : 'Save to Memories','c-save-practice','next-btn', f.saved ? 'disabled' : '')}${btn('Another question →','c-practice','retry')}${btn('Back to the analysis','c-back-analysis')}${btn('✏️ Edit my situation','c-edit','retry')}${btn('Exit to all scenes','library','retry')}</div>`;
+      <div class="analysis-actions">${btn(f.saved ? 'Saved to Memories ✓' : 'Save to Memories','c-save-practice','next-btn', f.saved ? 'disabled' : '')}${btn('Another question →','c-practice','retry')}${btn('Back to the analysis','c-back-analysis')}${btn('Exit to all scenes','library','retry')}</div>`;
   }
   // Inline evidence: the research that backs a point sits right under it, with the finding and a link.
   function citeInline(id) {
@@ -190,7 +190,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
       const row = factor ? rows.find(r => r.f.id === pt.factorId) : null;
       return `<div class="evidence-point"><p class="plain-guide your-words">${pt.quote ? `You said: <b>“${escapeHTML(pt.quote)}”</b>` : '<b>Your response as a whole</b>'}${factor ? `<span class="row-tag ${row?.f.direction || ''}">${row ? (DIRECTION[row.f.direction] || DIRECTION.mixed).arrow + ' ' : ''}${escapeHTML(factor.name)}</span>` : ''}</p>${bullets(escapeHTML(pt.text))}${citeInline(pt.theoryId)}</div>`;
     };
-    return `<div class="analysis-heading"><div class="eyebrow">Results · Your response</div><h2>How did your response land?</h2>${lead([['📊', `<b>What it does</b> for ${n}`], ['💬', '<b>Better ways</b> to say it'], ['✏️', '<b>One practice question</b> to make it stick']])}</div>
+    return `<div class="analysis-heading"><div class="head-row"><div class="eyebrow">Results · Your response</div>${btn('✏️ Edit my situation','c-edit','edit-top')}</div><h2>How did your response land?</h2>${lead([['📊', `<b>What it does</b> for ${n}`], ['💬', '<b>Better ways</b> to say it'], ['✏️', '<b>One practice question</b> to make it stick']])}</div>
       ${a.safety !== 'none' || a.level === 5 ? SUPPORT + (a.safetyNote ? `<p class="scene-context">${escapeHTML(a.safetyNote)}</p>` : '') : ''}
       <div class="fb-row fb-child"><div class="ava">🧸</div><div><span class="who">${n} ${stage() === 'infant' ? 'signals' : 'says'}</span><div class="line">${escapeHTML(a.childLine)}</div></div></div>
       <div class="fb-row fb-you"><div class="ava">You</div><div><span class="who">Your response</span><div class="line">${escapeHTML(choice.text)}</div></div></div>
@@ -203,7 +203,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
       <section class="practice-cta"><h3>✏️ Now try one yourself</h3><p>You’ll get a new moment like yours. Pick a response, then say why.</p>${btn('Try a practice question →','c-practice','next-btn')}</section>
       <details class="factor-details references"><summary>📚 References (${cited.length})</summary>${theoryTag(`Framework: the five MAPS response levels and ${escapeHTML(lens().title)}. Every conclusion shows its source, and quotations are checked word for word against the original.`, ['maps', 'erikson'])}<p class="practice-note">Citations come from a verified library. The AI only explains how they apply to your situation.</p><ol>${cited.map(id => { const t = getTheory(id); return `<li>${escapeHTML(formatReference(t))} <a href="${escapeHTML(t.url)}" target="_blank" rel="noopener">Link</a></li>`; }).join('')}</ol></details>
       ${FOOTER}
-      <div class="analysis-actions">${btn(saved ? 'Saved to Memories ✓' : 'Save to Memories','c-save','retry', saved ? 'disabled' : '')}${btn('✏️ Edit my situation','c-edit','retry')}${btn('🔄 Start a new one','c-new','retry')}</div>`;
+      <div class="analysis-actions">${btn(saved ? 'Saved to Memories ✓' : 'Save to Memories','c-save','retry', saved ? 'disabled' : '')}${btn('🔄 Start a new one','c-new','retry')}</div>`;
   }
   function errorHTML() {
     return `<div class="eyebrow">Something went wrong</div><h2>That didn’t work. Please try again</h2><p class="field-error" role="alert">${escapeHTML(message)}</p><div class="custom-actions">${retryAction ? btn('Try again','c-again','next-btn') : ''}${btn('Edit details','c-edit')}${btn('Back to scenes','library','text-button')}</div>`;
