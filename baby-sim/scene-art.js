@@ -1,7 +1,7 @@
 // Pictures for the parent's own scenario. A ready-made background is used whenever one fits; only other places are drawn on request.
 // Things the story mentions (a toy, a snack) are drawn too, cut out, and put beside the child.
 // Only the plain name of the place or thing is sent for drawing, never the story or the child's name.
-import { callGemini, loadGeminiConfig } from './custom-scenario.js?v=1798042240';
+import { callGemini, loadGeminiConfig } from './custom-scenario.js?v=1798044282';
 import { PLACES } from './places.js';
 
 const KEYS = PLACES.map(p => p[0]), SIZES = ['small', 'medium', 'large'], STORE = 'baby-sim-pictures-v1';

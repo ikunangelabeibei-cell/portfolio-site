@@ -1,10 +1,10 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { STAGES, STYLES, LENSES, SCENARIOS, SOURCES, getLens, getVariant, checkpointDirection, imaginedPerspective, responseExplanation, repairSuggestion } from './parenting-model.js';
-import { SCENE_INFO, STAGE_INFO, openingMoods, opener, ON_SCREEN } from './scene-content.js?v=1798042240';
+import { SCENE_INFO, STAGE_INFO, openingMoods, opener, ON_SCREEN } from './scene-content.js?v=1798044282';
 export { STAGES, SCENARIOS } from './parenting-model.js';
-import { createCustomMode } from './custom-ui.js?v=1798042240';
-import { LEVEL_SHORT, bullets, typesButton, typesPanel, toggleTypes, lead, basis, honestNote } from './analysis-parts.js?v=1798042240';
-import { judgeOwnWords, makeNextRound } from './custom-scenario.js?v=1798042240';
+import { createCustomMode } from './custom-ui.js?v=1798044282';
+import { LEVEL_SHORT, bullets, typesButton, typesPanel, toggleTypes, lead, basis, honestNote } from './analysis-parts.js?v=1798044282';
+import { judgeOwnWords, makeNextRound } from './custom-scenario.js?v=1798044282';
 import { theoryTag, FRAMEWORKS } from './evidence.js';
 import { THEORY_IDS } from './theory-library.js';
 
@@ -317,10 +317,10 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       styleName: style?.name || '未分类',
       text: text || choices()[index],
       prompt: speech(),
-      reply: ownReply || (style ? replyFor(round, style.id) : null),
+      reply: (typeof ownReply === 'string' && ownReply) || (style ? replyFor(round, style.id) : null),
       lens: lensId(),
       analysis: { task: lens().title, perspective: imaginedPerspective(style?.id,lensId()), explanation: responseExplanation(style?.id,lensId()), checkIns: lens().factors.map(f => ({name:f.name,direction:checkpointDirection(style?.id,f.id,moment().focus.includes(f.id)).label})), source: SOURCES[lens().source].url },
-      selfSelected: false, aiEstimated: !!ownReply,
+      selfSelected: false, aiEstimated: !!ownReply, guessed: !!ownReply?.guessed,
     });
     history.at(-1).mood = mood();
     customOpen = false;
@@ -377,7 +377,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     const n = escapeHTML(name);
     return `${stepHead(4, '你的回应怎么样？', '', ` · 第 ${round + 1} 轮`)}
       ${lead([['🏷️', '你的回应属于<b>哪一类</b>'], ['🌱', `对${n}的成长有<b>什么影响</b>`], ['💡', '下次<b>可以怎么做</b>']])}
-      <section class="result-block"><h3>🏷️ 回应类型${active()?.aiEstimated ? ' <small class="h-note">由 AI 判断</small>' : ''} ${typesButton()}</h3>${typesPanel(style?.id)}<div class="type-row">${pill(style)}${delta(before, after)}</div>${style ? bullets(LEVEL_SHORT[style.id]) : '<p>你自己写的回应，没有归类。</p>'}</section>
+      <section class="result-block"><h3>🏷️ 回应类型${active()?.aiEstimated ? ` <small class="h-note">${active().guessed ? '自动估计' : '由 AI 判断'}</small>` : ''} ${typesButton()}</h3>${typesPanel(style?.id)}<div class="type-row">${pill(style)}${delta(before, after)}</div>${style ? bullets(LEVEL_SHORT[style.id]) : '<p>你自己写的回应，没有归类。</p>'}</section>
       <section class="result-block"><h3>💭 ${n}心里可能在想</h3><p class="feel-box">“${imaginedPerspective(style?.id, lensId())}”</p><p class="fine">这是想象出来的感受，不是预测。</p></section>
       <section class="result-block"><h3>🌱 对${n}成长的影响 <small class="h-note">${escapeHTML(lens().title)}</small></h3>${areaList(style?.id)}</section>
       <section class="result-block tip-block"><h3>${style?.id === 'level5' ? '🛟 先保证安全' : '💡 下次可以这样做'}</h3>${tipBlock(style?.id, lensId(), moment())}</section>
@@ -498,15 +498,18 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     box.readOnly = send.disabled = true; send.textContent = '请稍等……'; note.textContent = `${name}在听你说……`;
     const here = () => box.isConnected && G.phase === 'choose';
     try {
-      const r = await twice(opts => judgeOwnWords({ scene: story[round]?.summary || named(info()?.summary || variant().intro), childLine: speech(), text }, { stage, name }, opts));
+      const r = await twice(opts => judgeOwnWords({ scene: story[round]?.summary || named(info()?.summary || variant().intro), childLine: speech(), text }, { stage, name }, opts), 5000, 6000);
       if (here()) choose(r.level - 1, text, r.reply);
     } catch {
-      if (!here()) return;
-      box.readOnly = send.disabled = false; send.textContent = '再试一次'; note.textContent = '网络有点慢，没有收到结果。你写的话还在，请再试一次。';
+      if (here()) choose(guessLevel(text), text, { guessed: true });
     }
   }
-  // Answers normally take 5–6 seconds, so give up on a stuck request early and ask once more
-  const twice = async ask => { try { return await ask({ timeoutMs: 14000 }); } catch { return ask({ timeoutMs: 25000 }); } };
+  // Answers normally take a few seconds, so give up on a stuck request early and ask once more
+  const twice = async (ask, first = 14000, second = 12000) => { try { return await ask({ timeoutMs: first }); } catch { return ask({ timeoutMs: second }); } };
+  const within = (job, ms) => Promise.race([job, new Promise((_, no) => setTimeout(() => no(new Error('too slow')), ms))]);
+  // If the AI cannot be reached, the scene goes on with the built-in reactions and lines instead of stopping.
+  const guessLevel = text => { const k = [/打你|打死|揍|抽你|扇你|巴掌|打屁股/,/笨|蠢|傻|烦|滚|闭嘴|丢人|没用|怎么又|不听话|别闹|不许哭|再哭|讨厌|活该/,/算了|好吧|随便你|那就给你|最后一次/,/一起|你想|是不是|难过|伤心|生气|着急|你来选|要不要/].findIndex(p => p.test(text)); return k < 0 ? 1 : [4, 3, 2, 0][k]; };
+  const builtInNext = () => ({ beats: [{ text: '过了一会儿……', mood: 'curious' }], speech: named(turns()[round + 1].speech), mood: 'sad', summary: `过了一会儿，${name}又看着你。` });
   const writeNext = () => {
     const input = { scene: named(info()?.summary || variant().intro), onScreen: ON_SCREEN[selected.id] || '', last: round + 1 === turnLimit - 1,
       history: history.map(h => ({ prompt: h.prompt, text: h.text, reply: h.reply, level: STYLES.findIndex(s => s.id === h.approach) + 1 })) }, who = { stage, name };
@@ -519,7 +522,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     btn.disabled = true; btn.textContent = '故事继续中……';
     const job = upcoming ||= writeNext();
     try {
-      const next = await job;
+      const next = await within(job, 14000).catch(() => builtInNext());
       if (job !== upcoming || G.phase !== 'analysis' || !btn.isConnected) return;
       upcoming = null; round++; story[round] = next;
       order = shuffle(); comparing = false; G.chosen = null;
@@ -674,7 +677,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       // Your words as a second bubble, then a +/- burst once the child reacts.
       const youText = G.phase === 'react' ? active()?.text || '' : '';
       youBubble.classList.toggle('show', !!youText);
-      if (youText && youBubble.dataset.t !== youText) { youBubble.dataset.t = youText; youBubble.innerHTML = `<small>你</small>${escapeHTML(youText)}`; }
+      if (youText && youBubble.dataset.t !== youText) { youBubble.dataset.t = youText; youBubble.innerHTML = `<small>你</small><span class="said-text">${escapeHTML(youText)}</span>`; }
       if (G.phase === 'react' && W > replyAt && burstShownFor !== history.length) {
         burstShownFor = history.length;
         const d = hearts(moodAfter(round + 1)) - hearts(moodAfter(round));

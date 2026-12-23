@@ -572,13 +572,13 @@ async function postJson(url, body, headers, fetchImpl, timeoutMs) {
   try {
     res = await fetchImpl(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: ctrl.signal });
   } catch (e) {
+    clearTimeout(timer);
     if (e?.name === 'AbortError') { const err = new Error(`AI 超过 ${Math.round(timeoutMs / 1000)} 秒没回答，请再试一次。`); err.timeout = true; throw err; }
     throw new Error('连不上 AI。检查一下网络再试。');
-  } finally {
-    clearTimeout(timer);
   }
+  // The time limit also covers reading the answer, so a reply that stops half way cannot wait forever
   let json = null;
-  try { json = await res.json(); } catch { /* non-JSON body */ }
+  try { json = await res.json(); } catch (e) { if (ctrl.signal.aborted) { const err = new Error('AI 没有答完，请再试一次。'); err.timeout = true; throw err; } } finally { clearTimeout(timer); }
   return { res, json };
 }
 
@@ -692,7 +692,7 @@ export async function judgeOwnWords({ scene, childLine, text }, ctx = {}, opts =
   const system = `${COMMON_RULES(name)}
 
 TASK: The parent typed what they would say or do in a practice scene.
-- level: the ONE response level (1–5) that fits their words best. Judge the words and the tone, not the length.
+- level: the ONE response level (1–5) that fits their words best. Judge the words and the tone, not the length. Leaving, ignoring or shutting out a child who is upset is level 4, never level 1 or 2; level 5 is only for hitting, threatening to hurt, or severe intimidation. Staying close or stepping away briefly after making the child safe and saying so can be.
 - reply: how ${name} reacts right after, in one or two short sentences, at most 45 Chinese characters: realistic words (「」) and/or behavior for the age stage, consistent with the level. In narration call the parent “你”, never 妈妈 or 爸爸. It is only a reaction: no advice and no judgement of the parent.
 
 RESPONSE LEVELS:
