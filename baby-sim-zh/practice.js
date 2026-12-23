@@ -1,9 +1,10 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { STAGES, STYLES, LENSES, SCENARIOS, SOURCES, getLens, getVariant, checkpointDirection, imaginedPerspective, responseExplanation, repairSuggestion } from './parenting-model.js';
-import { SCENE_INFO, STAGE_INFO, openingMoods } from './scene-content.js?v=1798002188';
+import { SCENE_INFO, STAGE_INFO, openingMoods, opener, ON_SCREEN } from './scene-content.js?v=1798002813';
 export { STAGES, SCENARIOS } from './parenting-model.js';
-import { createCustomMode } from './custom-ui.js?v=1798002188';
-import { judgeOwnWords } from './custom-scenario.js?v=1798002188';
+import { createCustomMode } from './custom-ui.js?v=1798002813';
+import { LEVEL_SHORT, bullets, typesButton, typesPanel, toggleTypes, lead, basis } from './analysis-parts.js?v=1798002813';
+import { judgeOwnWords, makeNextRound } from './custom-scenario.js?v=1798002813';
 import { theoryTag, FRAMEWORKS } from './evidence.js';
 import { THEORY_IDS } from './theory-library.js';
 
@@ -23,13 +24,6 @@ const moodWord = value => MOODS.find(([max]) => value < max)[1];
 const hearts = value => Math.max(0, Math.min(5, Math.round(value / 20)));
 const TIPS = []; // No pop-up tips: each screen now says what to do in one line.
 // One plain sentence per response type, shown on the result screen.
-const LEVEL_SHORT = {
-  level1: '温和地接住情绪，讲清规则，再给一个下一步。这是最理想的做法。',
-  level2: '态度是温和的，但解释和引导少了一点。',
-  level3: '原本定好的规矩，在孩子哭闹时松动了。',
-  level4: '用指责、吼叫或施压让孩子听话。',
-  level5: '用打骂来威胁孩子，有伤害风险。先保证安全。',
-};
 const DIR_WORD = { supported: ['↑', '有帮助', 'good'], mixed: ['→', '一般', 'mixed'], strained: ['↓', '受影响', 'bad'], safety: ['⚠', '有安全风险', 'bad'] };
 // Every in-scene screen starts with the same header: which step, what it is, what to do.
 const stepHead = (n, title, hint, extra = '') => `<div class="step-head"><span class="step-no">第 ${n} 步 / 共 4 步${extra}</span><h2>${title}</h2>${hint ? `<p class="step-hint">${hint}</p>` : ''}</div>`;
@@ -129,7 +123,10 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   const saveName = value => { const v = String(value || '').trim().slice(0, 24); name = v || '朵朵'; if (v) store.set('baby-sim-name-zh', v); else try { localStorage.removeItem('baby-sim-name-zh'); } catch {} };
   let selected = SCENARIOS.find(s => s.id === RECOMMENDED.id);
   let round = 0;
-  let turnLimit = 3;
+  const ROUNDS = 2;
+  let turnLimit = ROUNDS;
+  let story = [];        // rounds after the first, written to follow the parent's answers
+  let upcoming = null;   // the next one, prepared while the parent reads
   let history = [];
   let order = shuffle();
   let journal = [];
@@ -161,10 +158,17 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   const variant = () => getVariant(selected, stage, name);
   const extraTurns = () => (info()?.extraTurns || []).map(t => ({ ...t, speech: named(t.speech), choices: t.choices.map(named) }));
   const turns = () => turnLimit > 3 ? [...variant().turns, ...extraTurns()] : variant().turns;
-  const moment = () => turns()[round];
+  // Round one is ready-made; later rounds come from the story so far.
+  const turnAt = i => {
+    const base = turns()[i];
+    if (story[i]) return { ...base, ...story[i] };
+    const o = i === 0 && opener(selected.id, stage);
+    return o ? { ...base, choices: o.choices.map(named), replies: o.replies.map(named) } : base;
+  };
+  const moment = () => turnAt(round);
   const active = () => history[round];
   const activeStyle = () => STYLES.find(style => style.id === active()?.approach);
-  const replyFor = (turn, styleId) => { const k = STYLES.findIndex(s => s.id === styleId); if (k < 0) return null; const extra = turn >= 3; const t = extra ? info()?.extraTurns?.[turn - 3] : info()?.replies?.[turn]; const line = extra ? t?.replies?.[k] : t?.[k]; return line ? named(line) : null; };
+  const replyFor = (turn, styleId) => { const k = STYLES.findIndex(s => s.id === styleId); if (k < 0) return null; const own = turnAt(turn)?.replies?.[k]; if (own) return own; const extra = turn >= 3; const t = extra ? info()?.extraTurns?.[turn - 3] : info()?.replies?.[turn]; const line = extra ? t?.replies?.[k] : t?.[k]; return line ? named(line) : null; };
   const startMood = () => stage === 'infant' && ['bed','store'].includes(selected.id) ? 30 : stage === 'infant' ? 40 : 45;
   const moodAfter = upTo => history.slice(0, upTo).reduce((m, h) => Math.max(0, Math.min(100, m + (MOOD_STEP[h.approach] ?? 0))), startMood());
   const mood = () => moodAfter(history.length);
@@ -238,17 +242,17 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     talkBox.hidden = !talking(); document.body.toggleAttribute('data-talking', talking());
     if (!talking()) return;
     const { lines, i } = talk, line = lines[i], last = i === lines.length - 1;
-    talkBox.innerHTML = `<p class="talk-step">${G.phase === 'intro' ? '第 1 步 / 共 4 步' : '练习题'} · 看看发生了什么</p>
+    talkBox.innerHTML = `<p class="talk-step">${custom.isCustom(G.phase) ? '练习题 · 看看发生了什么' : `第 ${round + 1} 轮 / 共 ${turnLimit} 轮 · ${round ? '接下来发生了什么' : '看看发生了什么'}`}</p>
       ${line.who ? `<p class="talk-who">${escapeHTML(line.who)}</p>` : ''}<p class="talk-text" aria-live="polite">${escapeHTML(line.text)}</p>
       <div class="talk-foot"><span class="talk-dots" aria-label="第 ${i + 1} 句，共 ${lines.length} 句">${lines.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</span>${last ? '' : '<button class="text-button" data-talk="skip">跳过</button>'}<button class="next-btn" data-talk="next">${last ? '选择回应 →' : '继续 →'}</button></div>`;
     talkBox.querySelector('.next-btn').focus({ preventScroll: true });
   }
   talkBox.onclick = event => { const b = event.target.closest('[data-talk]'); if (!b) return; sound.click(); nextLine(b.dataset.talk === 'skip'); };
   function renderRecap() {
-    const r = talking() ? null : custom.isCustom(G.phase) ? custom.recap() : ['choose','react'].includes(G.phase) ? { title: variant().name, text: named(info()?.summary || variant().intro), lens: lens().title } : null;
+    const r = talking() ? null : custom.isCustom(G.phase) ? custom.recap() : ['choose','react'].includes(G.phase) ? { title: variant().name, when: round ? `第 ${round + 1} 轮 · 接下来发生的事` : '', text: story[round]?.summary || named(info()?.summary || variant().intro), lens: lens().title } : null;
     recapBox.hidden = !r;
     if (!r) return;
-    const html = `<p class="recap-head"><b>${escapeHTML(r.title)}</b><small>刚才发生的事</small></p><p>${escapeHTML(r.text)}</p>${r.line ? `<p class="recap-line"><b>${escapeHTML(r.who)}：</b>${escapeHTML(r.line)}</p>` : ''}${r.lens ? `<p class="recap-lens">发展视角：${escapeHTML(r.lens)}（Erikson, 1950）</p>` : ''}`;
+    const html = `<p class="recap-head"><b>${escapeHTML(r.title)}</b><small>${r.when || '刚才发生的事'}</small></p><p>${escapeHTML(r.text)}</p>${r.line ? `<p class="recap-line"><b>${escapeHTML(r.who)}：</b>${escapeHTML(r.line)}</p>` : ''}${r.lens ? `<p class="recap-lens">发展视角：${escapeHTML(r.lens)}（Erikson, 1950）</p>` : ''}`;
     recapBox.innerHTML = html;
     if (G.phase !== 'react') { const copy = document.createElement('div'); copy.className = 'recap-inline'; copy.innerHTML = html; panel.querySelector('h2')?.closest('.step-head')?.after(copy) ?? panel.querySelector('h2')?.after(copy); }   // phones show it inside the panel
   }
@@ -260,8 +264,8 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     stage = nextStage;
     selected = scenario;
     round = 0;
-    turnLimit = 3;
-    history = [];
+    turnLimit = ROUNDS;
+    history = []; story = []; upcoming = null;
     order = shuffle();
     customOpen = false; comparing = false;
     G.chosen = null;
@@ -292,6 +296,8 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     G.chosen = { style: index === 0 || index === 1 ? 'warm' : 'dis', level: style?.id || null };
     G.pickAt = clock.now();
     replyAt = clock.now() + 0.6;
+    story.length = round + 1;
+    upcoming = round < turnLimit - 1 ? writeNext() : null;   // starts now, so it is usually ready after the analysis
     G.phase = 'react';
     sound.cue(style?.id);
     run(['jump', 11.6]);
@@ -320,6 +326,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     const best = turn?.choices?.[0];
     return `${escapeHTML(base)}${styleId !== 'level1' && best ? `<span class="tip-example">比如这样说：${escapeHTML(named(best))}</span>` : ''}`;
   };
+  const tipBlock = (...args) => { const [base, example] = tipFor(...args).split('<span class="tip-example">'); return bullets(base) + (example ? `<p class="tip-line">🗣️ ${example.replace('</span>', '')}</p>` : ''); };
   const areaList = (styleId, turn) => `<ul class="area-list">${areaChips(styleId, turn)}</ul>`;
   function compareView() {
     const mine = active()?.approach;
@@ -334,18 +341,18 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     if (comparing) return compareView();
     const style = activeStyle();
     const last = round === turnLimit - 1;
-    const canExtend = last && turnLimit === 3 && (info()?.extraTurns?.length || 0) > 0;
     const before = moodAfter(round), after = moodAfter(round + 1);
     const n = escapeHTML(name);
-    return `${stepHead(4, '循证分析', '你的回应属于哪一类、对孩子的发展有什么影响、下次可以怎么做。', ` · 第 ${round + 1} 轮`)}
-      ${theoryTag(`分析框架：MAPS 五级回应 × ${escapeHTML(lens().title)}的发展指标。`, ['maps', 'erikson'])}
-      <section class="result-block"><h3>回应类型 <small class="h-note">MAPS 框架${active()?.aiEstimated ? ' · 由 AI 判断' : ''}</small></h3><div class="type-row">${pill(style)}${delta(before, after)}</div>${style ? `<p>${LEVEL_SHORT[style.id]}</p>` : '<p>你自己写的回应，没有归类。</p>'}</section>
-      <section class="result-block"><h3>${n}心里可能在想</h3><p class="feel-box">“${imaginedPerspective(style?.id, lensId())}”</p><p class="fine">这是想象出来的感受，不是预测。</p></section>
-      <section class="result-block"><h3>对${n}发展的影响 <small class="h-note">${escapeHTML(lens().title)}</small></h3>${areaList(style?.id)}</section>
-      <section class="result-block tip-block"><h3>${style?.id === 'level5' ? '先保证安全' : '下次可以这样做'}</h3><p>${tipFor(style?.id, lensId(), moment())}</p></section>
-      <details class="more"><summary>想知道为什么？</summary><p>${responseExplanation(style?.id,lensId()).replaceAll('Mia',n).replaceAll('朵朵',n)}</p><p class="fine">依据：${lens().title}。<a href="${SOURCES[lens().source].url}" target="_blank" rel="noopener">看原始研究</a></p></details>
-      <div class="sheet-actions">${button(last ? '完成这个场景' : '下一轮 →','next','next-btn')}${button('换个回应试试','retry','retry')}</div>
-      <div class="sheet-links">${button('对比五种回应','compare','text-button')}${canExtend ? button('再多练 2 轮','extend','text-button') : ''}</div>`;
+    return `${stepHead(4, '你的回应怎么样？', '', ` · 第 ${round + 1} 轮`)}
+      ${lead([['🏷️', '你的回应属于<b>哪一类</b>'], ['🌱', `对${n}的成长有<b>什么影响</b>`], ['💡', '下次<b>可以怎么做</b>']])}
+      <section class="result-block"><h3>🏷️ 回应类型${active()?.aiEstimated ? ' <small class="h-note">由 AI 判断</small>' : ''} ${typesButton()}</h3>${typesPanel(style?.id)}<div class="type-row">${pill(style)}${delta(before, after)}</div>${style ? bullets(LEVEL_SHORT[style.id]) : '<p>你自己写的回应，没有归类。</p>'}</section>
+      <section class="result-block"><h3>💭 ${n}心里可能在想</h3><p class="feel-box">“${imaginedPerspective(style?.id, lensId())}”</p><p class="fine">这是想象出来的感受，不是预测。</p></section>
+      <section class="result-block"><h3>🌱 对${n}成长的影响 <small class="h-note">${escapeHTML(lens().title)}</small></h3>${areaList(style?.id)}</section>
+      <section class="result-block tip-block"><h3>${style?.id === 'level5' ? '🛟 先保证安全' : '💡 下次可以这样做'}</h3>${tipBlock(style?.id, lensId(), moment())}</section>
+      <details class="more"><summary>🔍 想知道为什么？</summary>${bullets(responseExplanation(style?.id,lensId()).replaceAll('Mia',n).replaceAll('朵朵',n))}<p class="fine">依据：${lens().title}。<a href="${SOURCES[lens().source].url}" target="_blank" rel="noopener">看原始研究</a></p></details>
+      ${basis(theoryTag(`分析框架：MAPS 五级回应 × ${escapeHTML(lens().title)}的发展指标。`, ['maps', 'erikson']))}
+      <div class="sheet-actions">${button(last ? '完成这个场景' : '继续：接下来发生了什么？ →','next','next-btn')}${button('换个回应试试','retry','retry')}</div>
+      <div class="sheet-links">${button('对比五种回应','compare','text-button')}</div>`;
   }
   function moodLine() {
     const points = [startMood(), ...history.map((_, i) => moodAfter(i + 1))];
@@ -359,7 +366,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     // One card per exchange: what the child signalled, what you said, how they reacted and what it touched.
     const cards = history.map((h, i) => {
       const style = STYLES.find(s => s.id === h.approach);
-      const turn = turns()[i];
+      const turn = turnAt(i);
       return `<article class="ex-card"><header><b>${i + 1}</b>${pill(style)}${delta(moodAfter(i), moodAfter(i + 1))}</header>
         <p class="ex-child"><span>${escapeHTML(name)}</span>${escapeHTML(h.prompt)}</p>
         <p class="ex-you"><span>你</span>${escapeHTML(h.text)}</p>
@@ -455,14 +462,37 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     box.readOnly = send.disabled = true; send.textContent = '请稍等……'; note.textContent = `${name}在听你说……`;
     const here = () => box.isConnected && G.phase === 'choose';
     try {
-      const r = await judgeOwnWords({ scene: named(info()?.summary || variant().intro), childLine: speech(), text }, { stage, name }, { timeoutMs: 25000 });
+      const r = await judgeOwnWords({ scene: story[round]?.summary || named(info()?.summary || variant().intro), childLine: speech(), text }, { stage, name }, { timeoutMs: 25000 });
       if (here()) choose(r.level - 1, text, r.reply);
     } catch {
       if (!here()) return;
       box.readOnly = send.disabled = false; send.textContent = '再试一次'; note.textContent = '网络有点慢，没有收到结果。你写的话还在，请再试一次。';
     }
   }
-  function nextRound() { round++; order = shuffle(); comparing = false; G.chosen = null; G.phase = 'choose'; run(['jump',11.6]); render(); }
+  const writeNext = () => {
+    const job = makeNextRound({ scene: named(info()?.summary || variant().intro), onScreen: ON_SCREEN[selected.id] || '', last: round + 1 === turnLimit - 1,
+      history: history.map(h => ({ prompt: h.prompt, text: h.text, reply: h.reply, level: STYLES.findIndex(s => s.id === h.approach) + 1 })) }, { stage, name }, { timeoutMs: 30000 });
+    job.catch(() => {});
+    return job;
+  };
+  async function continueStory(btn) {
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = '故事继续中……';
+    const job = upcoming ||= writeNext();
+    try {
+      const next = await job;
+      if (job !== upcoming || G.phase !== 'analysis' || !btn.isConnected) return;
+      upcoming = null; round++; story[round] = next;
+      order = shuffle(); comparing = false; G.chosen = null;
+      startTalk('choose', [...next.beats, { who: `${name}${stage === 'infant' ? '的信号' : ''}`, text: next.speech, mood: next.mood }]);
+      G.phase = 'choose'; run(['jump', 11.6]); render();
+    } catch {
+      if (job === upcoming) upcoming = null;
+      if (!btn.isConnected) return;
+      btn.disabled = false; btn.textContent = label;
+      if (!panel.querySelector('.story-note')) btn.closest('.sheet-actions').insertAdjacentHTML('beforebegin', '<p class="fine story-note" role="alert">网络有点慢，后面的故事还没写好，请再点一次。</p>');
+    }
+  }
   panel.oninput = event => {
     if (custom.isCustom(G.phase) && custom.onInput(event)) return;
     if (event.target.id === 'characterName') saveName(event.target.value);
@@ -472,6 +502,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     const target = event.target.closest('button');
     if (!target || target.disabled) return;
     sound.click();
+    if (target.dataset.types !== undefined) { toggleTypes(target); return; }
     if (custom.isCustom(G.phase) && custom.onClick(target)) return;
     if (target.dataset.action === 'custom-start') { custom.start(); return; }
     if (target.dataset.age) { stage = target.dataset.age; if (!selected.variants[stage]) selected = SCENARIOS.find(s => s.variants[stage]); decorate(); render(); panel.querySelector(`[data-age="${stage}"]`)?.focus(); return; }
@@ -489,14 +520,10 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       case 'compare': comparing = true; render(); break;
       case 'compare-close': comparing = false; render(); break;
       case 'tip-next': tipIndex++; if (tipIndex >= TIPS.length) store.set(TIPS_KEY, '1'); render(); break;
-      case 'extend':
-        if (G.phase !== 'analysis') break;
-        turnLimit = 3 + info().extraTurns.length; nextRound();
-        break;
       case 'next':
         if (G.phase !== 'analysis') break;
         if (round === turnLimit - 1) complete();
-        else nextRound();
+        else continueStory(target);
         break;
       case 'retry':
         if (G.phase !== 'analysis') break;

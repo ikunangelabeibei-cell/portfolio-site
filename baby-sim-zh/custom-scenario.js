@@ -632,6 +632,54 @@ export async function analyzeChoice(intake, understanding, choice, ctx = {}, opt
   return withOneRetry(async () => retryable(raw => sanitizeAnalysis(raw, { stage: ctx.stage, choiceLevel }))(await callGemini(body, { ...opts, config })));
 }
 
+// The next part of a ready-made scene. It grows out of what the parent just did.
+export async function makeNextRound({ scene, onScreen, history, last }, ctx = {}, opts = {}) {
+  const name = childName(ctx);
+  const system = `${COMMON_RULES(name)}
+
+TASK: Continue a short parenting story. The parent has answered ${name} once. Write what happens NEXT, then five new ways to respond.
+- The story must be a clear consequence of the parent's latest response and of ${name}'s reaction to it. A reader must see why it happens:
+  after level 1, ${name} cooperates and then meets a new, natural difficulty in the same activity;
+  after level 2, ${name} calms a little, but the need that was not addressed comes back in a new way;
+  after level 3, ${name} has learned the rule can change, and asks for more or refuses the next thing;
+  after level 4, ${name} is hurt or ashamed: withdraws, gives up, or lashes out, and the parent now has something to repair;
+  after level 5, ${name} is frightened and keeps away from the parent, and the parent now has trust to repair.
+- Something NEW must happen: a new event, action or problem. Never repeat the earlier moment or the earlier line.
+- Same place, minutes later. Keep these things true: ${onScreen}.
+- beats: 2–3 story lines, one short sentence each. The first line links to what the parent just did (for example 「你说完以后，……」). Each line follows logically from the one before. Call the parent “你”, never 妈妈 or 爸爸. Do not include the words in childLine. mood is ${name}'s face: ${FACE_RULE}. Neighbouring lines should differ.
+- childLine: ${name}'s words or signal at the end, realistic for the age stage, at most 25 Chinese characters. It must make sense right after the last beat and need a response.${ctx.stage === 'infant' ? ` ${name} cannot talk: describe sounds and movements only.` : ''}
+- childMood: the face while saying it.
+- summary: one or two sentences, at most 55 Chinese characters: what the parent did, what happened then, and what ${name} wants now.
+- options: exactly five, one per level 1–5, at most 45 Chinese characters each, all answering THIS new moment. They must be five visibly different actions, not five wordings of one idea. The parent speaks as “我”, never 妈妈 or 爸爸, and no brothers, sisters or other people may be invented. level 1 names the feeling, keeps the limit and gives one concrete step or choice; level 2 is kind but vague, or does it for ${name}; level 3 starts with a rule and then drops it; level 4 blames, compares or shames; level 5 is a spoken threat of physical punishment only.
+- Each option's reply: ${name}'s reaction to that option, one short sentence, at most 35 Chinese characters, clearly different for each option.
+
+RESPONSE LEVELS:
+${levelsBlock()}
+
+STAGE:
+${lensBlock(ctx.stage)}`;
+  const user = `Scene: ${scene}
+So far:
+${history.map(h => `${name}: ${h.prompt}\nThe parent (level ${h.level}):\n<parent_response>\n${scrub(h.text)}\n</parent_response>\n${name}'s reaction: ${h.reply || ''}`).join('\n')}
+${last ? 'This is the last part of the story, so the moment should give the parent a real chance to end it well.' : ''}
+Return the JSON described in your instructions.`;
+  const face = { type: 'STRING', enum: FACES }, option = { type: 'OBJECT', properties: { level: { type: 'INTEGER', minimum: 1, maximum: 5 }, text: schemaString(), reply: schemaString() }, required: ['level', 'text', 'reply'], propertyOrdering: ['level', 'text', 'reply'] };
+  const properties = {
+    beats: { type: 'ARRAY', minItems: 2, maxItems: 3, items: { type: 'OBJECT', properties: { text: schemaString(), mood: face }, required: ['text', 'mood'], propertyOrdering: ['text', 'mood'] } },
+    childLine: schemaString(), childMood: face, summary: schemaString(), options: { type: 'ARRAY', minItems: 5, maxItems: 5, items: option } };
+  const body = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }],
+    generationConfig: { responseMimeType: 'application/json', temperature: 0.8, responseSchema: { type: 'OBJECT', properties, required: Object.keys(properties), propertyOrdering: Object.keys(properties) } } };
+  const config = opts.config || await loadGeminiConfig();
+  return withOneRetry(async () => retryable(raw => {
+    const mood = m => (FACES.includes(m) ? m : 'sad');
+    const beats = (Array.isArray(raw?.beats) ? raw.beats : []).map(b => ({ text: cap(b?.text, 160), mood: mood(b?.mood) })).filter(b => b.text).slice(0, 3);
+    const options = [1, 2, 3, 4, 5].map(l => (Array.isArray(raw?.options) ? raw.options : []).find(o => Number(o?.level) === l)).map(o => ({ text: cap(o?.text, 160), reply: cap(o?.reply, 120) }));
+    const speech = cap(raw?.childLine, 120), summary = cap(raw?.summary, 160);
+    if (!beats.length || !speech || !summary || options.some(o => o.text.length < 4 || !o.reply)) throw new Error('故事没有写完，请再试一次。');
+    return { beats, speech, mood: mood(raw.childMood), summary, choices: options.map(o => o.text), replies: options.map(o => o.reply) };
+  })(await callGemini(body, { ...opts, config })));
+}
+
 // A reply the parent typed in a ready-made scene: the AI places it on the five levels and writes the child's reaction,
 // so the parent never has to label their own words.
 export async function judgeOwnWords({ scene, childLine, text }, ctx = {}, opts = {}) {

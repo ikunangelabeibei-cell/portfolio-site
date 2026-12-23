@@ -5,10 +5,11 @@
 // 3) A similar practice case: the parent picks a response, explains why, and gets feedback
 //    on whether the reasoning used what they just learned.
 import { STAGES, STYLES, LENSES, getLens } from './parenting-model.js';
-import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798002188';
+import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798002813';
 import { getTheory, formatReference, THEORY_IDS } from './theory-library.js';
 import { theoryTag } from './evidence.js';
 import { pron, follow } from './pronoun.js';
+import { bullets, typesButton, typesPanel, lead } from './analysis-parts.js?v=1798002813';
 import { knownPlace } from './places.js';
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -153,10 +154,10 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     const f = feedback, style = STYLES[practicePick.level - 1], best = practice.options.find(o => o.level === 1);
     const applied = { yes: ['👏 用上了刚学的', 'good'], partly: ['👍 用上了一部分', 'mixed'], no: ['💡 还可以再想想', 'bad'] }[f.applied];
     return `<div class="eyebrow">练习题 · 反馈</div><h2>你的答案</h2>
-      <section class="result-block"><h3>你选的回应</h3><div class="type-row"><span class="stylepill" style="background:${style.color}">${escapeHTML(style.name)}</span></div><p>${escapeHTML(practicePick.text)}</p><p>${escapeHTML(f.choiceFeedback)}</p>
+      <section class="result-block"><h3>🏷️ 你选的回应 ${typesButton()}</h3>${typesPanel(style.id)}<div class="type-row"><span class="stylepill" style="background:${style.color}">${escapeHTML(style.name)}</span></div><p>${escapeHTML(practicePick.text)}</p>${bullets(escapeHTML(f.choiceFeedback))}
         ${practicePick.level !== 1 && best ? `<p class="better-pick"><b>最好的选项是：</b>${escapeHTML(best.text)}</p>` : ''}</section>
-      <section class="result-block"><h3>你的理由</h3><p class="reason-quote">“${escapeHTML(reason || '（没有写）')}”</p><p><span class="applied ${applied[1]}">${applied[0]}</span></p><p>${escapeHTML(f.reasonFeedback)}</p>${citeInline(f.theoryId)}</section>
-      <section class="result-block tip-block"><h3>记住这一点</h3><p>${escapeHTML(f.tip)}</p></section>
+      <section class="result-block"><h3>✍️ 你的理由</h3><p class="reason-quote">“${escapeHTML(reason || '（没有写）')}”</p><p><span class="applied ${applied[1]}">${applied[0]}</span></p>${bullets(escapeHTML(f.reasonFeedback))}${citeInline(f.theoryId)}</section>
+      <section class="result-block tip-block"><h3>📌 记住这一点</h3><p>${escapeHTML(f.tip)}</p></section>
       <div class="analysis-actions">${btn('再练一题 →','c-practice','next-btn')}${btn('回到分析','c-back-analysis')}${btn('换个情境','c-new','text-button')}</div>`;
   }
   // Inline evidence: the research that backs a point sits right under it, with the finding and a link.
@@ -169,10 +170,8 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
         ? `“${escapeHTML(t.quoteZh)}”<small class="cite-original">原文：“${escapeHTML(t.quote)}”${t.quoteSource ? `（${escapeHTML(t.quoteSource)}）` : ''}</small>`
         : `“${escapeHTML(t.quote)}”${t.quoteSource ? ` <small>（${escapeHTML(t.quoteSource)}）</small>` : ''}`)
       : `${escapeHTML(t.keyIdea)} <small>（意译）</small>`;
-    return `<span class="cite-inline"><span class="cite-who">📚 ${escapeHTML(shortAuthor)} (${escapeHTML(t.year)})</span><span class="cite-finding">${finding}</span><a href="${escapeHTML(t.url)}" target="_blank" rel="noopener" aria-label="来源：${escapeHTML(t.author)} ${escapeHTML(t.year)}">${escapeHTML(t.publication || t.title)} ↗</a></span>`;
+    return `<details class="cite-inline"><summary class="cite-who">📚 依据：${escapeHTML(shortAuthor)} (${escapeHTML(t.year)})</summary><span class="cite-finding">${finding}</span><a href="${escapeHTML(t.url)}" target="_blank" rel="noopener" aria-label="来源：${escapeHTML(t.author)} ${escapeHTML(t.year)}">${escapeHTML(t.publication || t.title)} ↗</a></details>`;
   }
-  // Every block says what it refers to and why it is worth reading.
-  const guide = (refers, why) => `<p class="block-guide"><span><b>说的是</b> ${refers}</span><span><b>为什么重要</b> ${why}</span></p>`;
   function analysisHTML() {
     const a = analysis;
     const style = STYLES[a.level - 1];
@@ -189,24 +188,20 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     const point = pt => {
       const factor = factorOf(pt.factorId);
       const row = factor ? rows.find(r => r.f.id === pt.factorId) : null;
-      const refers = `${pt.quote ? `你说的 <q>${escapeHTML(pt.quote)}</q>` : '你的整体回应'}${factor ? `，对应表格里的 <b class="row-tag ${row?.f.direction || ''}">${escapeHTML(factor.name)}</b>` : ''}`;
-      const lower = t => String(t || '').replace(/^./, c => c.toLowerCase()).replace(/[.。]$/, '');
-      const why = factor ? `它说明“${escapeHTML(factor.name)}”为什么是“${escapeHTML(row ? (DIRECTION[row.f.direction] || DIRECTION.mixed).label : DIRECTION.mixed.label)}”。这一项看的是：${escapeHTML(lower(factor.focus))}。` : `${n}此刻可能会这样理解你的话。`;
-      return `<div class="evidence-point">${guide(refers, why)}<p>${escapeHTML(pt.text)}</p>${citeInline(pt.theoryId)}</div>`;
+      return `<div class="evidence-point"><p class="plain-guide your-words">${pt.quote ? `你说：<b>“${escapeHTML(pt.quote)}”</b>` : '<b>你的整体回应</b>'}${factor ? `<span class="row-tag ${row?.f.direction || ''}">${row ? (DIRECTION[row.f.direction] || DIRECTION.mixed).arrow + ' ' : ''}${escapeHTML(factor.name)}</span>` : ''}</p>${bullets(escapeHTML(pt.text))}${citeInline(pt.theoryId)}</div>`;
     };
-    return `<div class="analysis-heading"><div class="eyebrow">结果 · 分析你的回应</div><h2>你的回应怎么样</h2><p class="field-hint step-hint">先看表格，再看更好的说法。最后做一道练习题巩固一下。</p>
-      ${theoryTag(`分析框架：MAPS 五级回应 × ${escapeHTML(lens().title)}。每条结论下方都标注了出处，引文逐字核对过原文。`, ['maps', 'erikson'])}</div>
+    return `<div class="analysis-heading"><div class="eyebrow">结果 · 分析你的回应</div><h2>你的回应怎么样？</h2>${lead([['📊', `你的回应对${n}有<b>什么影响</b>`], ['💬', '有哪些<b>更好的说法</b>'], ['✏️', '最后<b>练一题</b>，巩固一下']])}</div>
       ${a.safety !== 'none' || a.level === 5 ? SUPPORT + (a.safetyNote ? `<p class="scene-context">${escapeHTML(a.safetyNote)}</p>` : '') : ''}
       <div class="fb-row fb-child"><div class="ava">🧸</div><div><span class="who">${n}${stage() === 'infant' ? '的信号' : '说'}</span><div class="line">${escapeHTML(a.childLine)}</div></div></div>
       <div class="fb-row fb-you"><div class="ava">你</div><div><span class="who">你当时的回应</span><div class="line">${escapeHTML(choice.text)}</div></div></div>
-      <section class="evidence-block glance"><h3>1 · 一眼看懂 <small class="h-note">发展指标</small></h3>${guide(`你的回应对这个年龄最要紧的几个方面有什么影响（${escapeHTML(L.title)}）`, '一眼看出哪里做得好、哪里能改。')}${table}</section>
-      <section class="evidence-block"><h3>2 · ${n}心里可能${stage() === 'infant' ? '是什么感受' : '在想什么'}</h3><p class="perspective">“${escapeHTML(a.perspective)}”</p><p class="practice-note">这是想象，不是预测。</p></section>
-      <section class="evidence-block"><h3>3 · 逐句看你的话</h3>${points.map(point).join('')}</section>
-      <section class="evidence-block better-way"><h3>4 · ${a.level === 1 ? '做得很好，还可以这样说' : '更好的说法'} <small class="h-note">有研究支持</small></h3><p class="field-hint">同一个时刻，可以这样回应。每一种都写了为什么有用。</p>
-        ${better.map((b, i) => `<div class="better-item"><span class="better-no">${i === 0 ? '最推荐' : `说法 ${i + 1}`}</span><blockquote>${escapeHTML(b.text)}</blockquote>${b.why ? `<p><b>为什么有用：</b>${escapeHTML(b.why)}</p>` : ''}${citeInline(b.theoryId)}</div>`).join('')}</section>
-      ${a.answer ? `<section class="evidence-block answer-box"><h3>5 · 回答你的问题</h3><p class="answer-q">${escapeHTML(intake.question)}</p><p>${escapeHTML(a.answer)}</p>${citeInline(a.answerTheoryId)}</section>` : ''}
-      <section class="practice-cta"><h3>学完了，来练一题</h3><p>我们会出一个和你相似的新场景。你选一个回应，再说说为什么。</p>${btn('做一道练习题 →','c-practice','next-btn')}</section>
-      <details class="factor-details references"><summary>参考文献（${cited.length}）</summary><p class="practice-note">引用都来自核对过的资料库，AI 只负责解释怎么用到你的情况。引号里的原文都逐字核对过，中文是译文。</p><ol>${cited.map(id => { const t = getTheory(id); return `<li>${escapeHTML(formatReference(t))} <a href="${escapeHTML(t.url)}" target="_blank" rel="noopener">链接</a></li>`; }).join('')}</ol></details>
+      <section class="evidence-block glance"><h3>📊 一眼看懂 ${typesButton()}</h3>${typesPanel(style.id)}<p class="plain-guide">这句话对${n}有什么影响？<b>↑</b> 是有帮助，<b>↓</b> 是要改一改的地方。</p>${table}</section>
+      <section class="evidence-block"><h3>💭 ${n}心里可能${stage() === 'infant' ? '是什么感受' : '在想什么'}</h3><p class="perspective">“${escapeHTML(String(a.perspective).replace(/^[“「"]+|[”」"]+$/g, ""))}”</p><p class="practice-note">这是想象，不是预测。</p></section>
+      <section class="evidence-block"><h3>🔍 逐句看你的话</h3>${points.map(point).join('')}</section>
+      <section class="evidence-block better-way"><h3>💬 ${a.level === 1 ? '做得很好，还可以这样说' : '更好的说法'} <small class="h-note">有研究支持</small></h3><p class="field-hint">同一个时刻，可以这样回应。每一种都写了为什么有用。</p>
+        ${better.map((b, i) => `<div class="better-item"><span class="better-no">${i === 0 ? '最推荐' : `说法 ${i + 1}`}</span><blockquote>${escapeHTML(b.text)}</blockquote>${b.why ? `<p class="why-label"><b>✅ 为什么有用</b></p>${bullets(escapeHTML(b.why))}` : ''}${citeInline(b.theoryId)}</div>`).join('')}</section>
+      ${a.answer ? `<section class="evidence-block answer-box"><h3>🙋 回答你的问题</h3><p class="answer-q">${escapeHTML(intake.question)}</p>${bullets(escapeHTML(a.answer))}${citeInline(a.answerTheoryId)}</section>` : ''}
+      <section class="practice-cta"><h3>✏️ 学完了，来练一题</h3><p>我们会出一个和你相似的新场景。你选一个回应，再说说为什么。</p>${btn('做一道练习题 →','c-practice','next-btn')}</section>
+      <details class="factor-details references"><summary>📚 参考文献（${cited.length}）</summary>${theoryTag(`分析框架：MAPS 五级回应 × ${escapeHTML(lens().title)}。每条结论下方都标注了出处，引文逐字核对过原文。`, ['maps', 'erikson'])}<p class="practice-note">引用都来自核对过的资料库，AI 只负责解释怎么用到你的情况。引号里的原文都逐字核对过，中文是译文。</p><ol>${cited.map(id => { const t = getTheory(id); return `<li>${escapeHTML(formatReference(t))} <a href="${escapeHTML(t.url)}" target="_blank" rel="noopener">链接</a></li>`; }).join('')}</ol></details>
       ${FOOTER}
       <div class="analysis-actions">${btn(saved ? '已存进成长日记 ✓' : '存进成长日记','c-save','retry', saved ? 'disabled' : '')}${btn('换个情境','c-new','text-button')}</div>`;
   }

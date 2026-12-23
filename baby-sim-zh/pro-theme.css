@@ -437,3 +437,30 @@ body:is([data-phase="choose"],[data-phase="react"]) #recap { left:98px; }   /* b
 }
 @media (min-width:701px) { #burst { top:64%; } }   /* below your words */
 @media (max-width:700px) { body:not([data-phase="create"]) #bubble.bubble { box-sizing:border-box; width:max-content !important; max-width:calc(100vw - 24px) !important; right:auto !important; white-space:normal !important; } }   /* long lines wrap on phones */
+
+/* Analysis pages: a clear opening, tidy sections, evidence kept small */
+#practice .lead { list-style:none; margin:10px 0 16px; padding:14px 16px; background:#fcebd9; border:2px solid var(--rim); border-radius:16px; display:grid; gap:8px; }
+#practice .lead li { display:flex; align-items:baseline; font:500 18px/1.45 var(--body); color:var(--ink); }
+#practice .lead li span { flex:none; width:32px; }
+#practice .lead b { font-weight:700; color:var(--accent-dark); margin:0 .15em; }
+#practice .result-block { padding:14px 16px; margin:12px 0; border:1px solid var(--line); }
+#practice :is(.result-block,.evidence-block) h3 { font-size:17px; font-weight:700; }
+#practice .points { margin:6px 0; padding-left:1.25em; list-style:disc; }
+#practice .points li { margin:5px 0; font:500 15.5px/1.6 var(--body); } #practice .points li::marker { color:var(--accent); }
+#practice .types-link { background:none; border:0; box-shadow:none; padding:6px 0; margin-left:8px; font:600 13.5px/1.4 var(--body); color:var(--accent-dark); text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+.types-panel { background:var(--soft); border-radius:14px; padding:12px 14px; margin:4px 0 12px; } .types-panel[hidden] { display:none; }
+#practice .types-panel p { margin:0; font-size:14.5px; line-height:1.55; }
+#practice .types-panel ul { list-style:none; margin:10px 0 0; padding:0; display:grid; gap:10px; }
+.types-panel li.mine { background:#fff; border-radius:10px; padding:8px 10px; } .types-panel li small { margin-left:8px; font-weight:700; color:var(--accent-dark); }
+.types-panel .stylepill { display:inline-block; color:#fff; font-size:13px; padding:3px 10px; margin-bottom:3px; opacity:1; }
+#practice .tip-line { margin:8px 0 0; padding:10px 12px; background:#fcebd9; border-radius:12px; font-weight:600; }
+#practice .why-label { margin:8px 0 0; }
+.basis { margin:12px 0; } .basis summary { font:600 13px/1.6 var(--body); color:var(--muted); cursor:pointer; }
+#practice :is(.result-block,.evidence-block) h3 { margin-top:0 !important; }
+#practice .evidence-block h3 { font:700 18px/1.4 var(--body) !important; color:var(--ink) !important; }
+#practice details.cite-inline { display:block; padding:6px 12px; margin-top:8px; } #practice details.cite-inline summary { cursor:pointer; font-size:13px; }
+#practice details.cite-inline > :not(summary) { display:block; margin-top:4px; } #practice details.cite-inline:not([open]) > :not(summary) { display:none; }
+.glance-table .stylepill { display:inline-block; white-space:nowrap; font-size:12px; padding:3px 8px; }
+#practice .plain-guide { margin:4px 0 12px; font:500 16px/1.6 var(--body); color:var(--ink); }
+#practice .plain-guide.your-words { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; font-size:17px; margin:6px 0; }
+#practice .plain-guide .row-tag { font:600 13px/1.4 var(--body); padding:3px 10px; border-radius:999px; background:var(--soft); }
