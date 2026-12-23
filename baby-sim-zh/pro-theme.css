@@ -494,3 +494,6 @@ body:is([data-phase="choose"],[data-phase="react"]) #recap { left:16px; }
 #practice .edit-top { flex:none; width:auto; margin:0; padding:8px 14px; background:#fff; color:#a4501f; border:2px solid var(--rim); border-radius:999px; font:700 14px/1.2 var(--body); cursor:pointer; } #practice .edit-top:hover { background:#fde9c8; }
 #practice[data-phase="custom-feedback"] .analysis-actions [data-action="library"] { grid-column:1 / -1; }
 #practice[data-phase="custom-analysis"] .analysis-actions [data-action="c-save"] { grid-column:auto; }
+/* Things from the parent's story, beside the child */
+.st-thing { position:absolute; left:0; top:0; opacity:0; transition:opacity .8s; pointer-events:none; } .st-thing.on { opacity:1; }
+.st-thing img { position:relative; display:block; width:100%; height:100%; } .st-thing i { position:absolute; left:2%; right:2%; bottom:-5%; height:18%; border-radius:50%; background:radial-gradient(closest-side, rgba(70,40,15,.42), rgba(70,40,15,0)); }

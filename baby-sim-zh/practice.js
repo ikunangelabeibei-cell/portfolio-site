@@ -1,10 +1,10 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { STAGES, STYLES, LENSES, SCENARIOS, SOURCES, getLens, getVariant, checkpointDirection, imaginedPerspective, responseExplanation, repairSuggestion } from './parenting-model.js';
-import { SCENE_INFO, STAGE_INFO, openingMoods, opener, ON_SCREEN } from './scene-content.js?v=1798041392';
+import { SCENE_INFO, STAGE_INFO, openingMoods, opener, ON_SCREEN } from './scene-content.js?v=1798042240';
 export { STAGES, SCENARIOS } from './parenting-model.js';
-import { createCustomMode } from './custom-ui.js?v=1798041392';
-import { LEVEL_SHORT, bullets, typesButton, typesPanel, toggleTypes, lead, basis, honestNote } from './analysis-parts.js?v=1798041392';
-import { judgeOwnWords, makeNextRound } from './custom-scenario.js?v=1798041392';
+import { createCustomMode } from './custom-ui.js?v=1798042240';
+import { LEVEL_SHORT, bullets, typesButton, typesPanel, toggleTypes, lead, basis, honestNote } from './analysis-parts.js?v=1798042240';
+import { judgeOwnWords, makeNextRound } from './custom-scenario.js?v=1798042240';
 import { theoryTag, FRAMEWORKS } from './evidence.js';
 import { THEORY_IDS } from './theory-library.js';
 
@@ -645,6 +645,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     getName: () => name,
     setName: value => { saveName(value); },
     place: () => G.phase.startsWith('custom-') ? custom.place() : '',
+    art: () => G.phase.startsWith('custom-') ? custom.art() : null,
     // Smoothed emotion weights for the 3D child, or null outside a scene.
     emotion(W, dt) {
       const t = targets(W);

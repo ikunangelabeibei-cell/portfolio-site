@@ -1,7 +1,7 @@
 // The room, the baby and everything about where they sit on the page.
 // The Three.js canvas stays on top and only draws the props (blocks, milk, bed, teddy, cart).
 import { PLACES } from './places.js';
-import { createBaby } from './baby2d.js?v=1798041392';
+import { createBaby } from './baby2d.js?v=1798042240';
 
 const DIR = new URL('./baby/', import.meta.url).href;
 // Backgrounds, and where the child sits in each one
@@ -22,10 +22,10 @@ export function createStage(canvas) {
   // Load the next background first, then fade over to it
   async function show(name) {
     if (name === bg) return; bg = name;
-    const next = 1 - top, im = rooms[next]; im.classList.remove('on'); im.src = `${DIR}bg-${name}.webp`;
+    const next = 1 - top, im = rooms[next]; im.classList.remove('on'); im.src = name.startsWith('blob:') ? name : `${DIR}bg-${name}.webp`;
     try { await im.decode(); } catch { return; }
     if (bg !== name) return;
-    im.spot = SPOTS[name] || HOME; rooms[top].classList.remove('on'); im.classList.add('on'); top = next;
+    im.spot = SPOTS[name] || (name.startsWith('blob:') ? { x: .5, y: .88 } : HOME); rooms[top].classList.remove('on'); im.classList.add('on'); top = next;
   }
   const background = (...args) => { const name = wanted(...args); return READY.has(name) ? name : READY.has('neutral') ? 'neutral' : 'girl'; };
   function wanted(phase, scene, place) {
@@ -33,6 +33,18 @@ export function createStage(canvas) {
     if (['title', 'welcome'].includes(phase)) return 'neutral';
     const key = phase.startsWith('custom-') ? place || 'room' : SCENE_BG[scene] || 'room';
     return key === 'room' ? own : key;
+  }
+  // Things from the story, on the floor beside the child
+  const SCALE = { small: .24, medium: .34, large: .44 }; let shown = '', thingEls = [];
+  function showThings(list) {
+    const key = list.map(t => t.url).join();
+    if (key !== shown) { shown = key; thingEls.forEach(e => e.remove()); thingEls = list.map(t => { const e = document.createElement('div'); e.className = 'st-thing'; e.innerHTML = '<i></i><img alt="">'; e.lastChild.src = t.url; root.querySelector('.st-night').before(e); requestAnimationFrame(() => e.classList.add('on')); return e; }); }
+    if (!rect) return;
+    list.forEach((t, i) => {
+      const { x, y, s } = rect, area = SCALE[t.size] * s, w = area * Math.min(1.25, Math.sqrt(t.ratio)), h = w / t.ratio, back = t.slot === 1;
+      const cx = x + s * (back ? 1.34 : 1.08), foot = y + s * (back ? .86 : .96), e = thingEls[i];
+      e.style.width = w + 'px'; e.style.height = h + 'px'; e.style.transform = `translate(${Math.min(cx - w / 2, innerWidth - w - 4)}px,${foot - h}px)`; e.style.zIndex = back ? 0 : 1;
+    });
   }
   let rect = null, moodAt = -9, lastSaid = '', clock = 0, first = true;
 
@@ -85,13 +97,13 @@ export function createStage(canvas) {
       const o = options.outfit[look.outfit].id, h = options.hair[look.hair].id, g = options.gender[look.gender].id;
       return ({ outfit: OUTFIT[o] || o, hair: HAIR[h] || h, hairColor: look.hairColor ? hairColors[look.hairColor] : null, skin: skinIndex, bow: g === 'girl' ? 'bow' : g === 'boy' ? 'tie' : null, face: options.face[look.face].id, eye: options.eye[look.eye].id, brow: options.brow[look.brow].id, nose: options.nose[look.nose].id });
     },
-    update({ phase, emo, t, dt, bubble, place: where = '' }) {
+    update({ phase, emo, t, dt, bubble, place: where = '', art = null }) {
       clock += dt;
       const m = pick(emo, t, phase);
       if (m !== baby.mood && clock - moodAt > .6) { moodAt = clock; baby.setMood(m); }
       place(phase, dt);
       const scene = emo?.scene;
-      show(background(phase, scene, where)); root.classList.toggle('night', scene === 'bed');
+      show(art?.bg || background(phase, scene, where)); showThings(phase === 'custom-intake' ? [] : art?.things || []); root.classList.toggle('night', scene === 'bed');
       const said = emo?.say || (bubble.classList.contains('show') ? bubble.textContent : '');
       if (said && said !== lastSaid) baby.say(said);
       lastSaid = said;

@@ -5,12 +5,13 @@
 // 3) A similar practice case: the parent picks a response, explains why, and gets feedback
 //    on whether the reasoning used what they just learned.
 import { STAGES, STYLES, LENSES, getLens } from './parenting-model.js';
-import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798041392';
+import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798042240';
 import { getTheory, formatReference, THEORY_IDS } from './theory-library.js';
 import { theoryTag } from './evidence.js';
 import { pron, follow } from './pronoun.js';
-import { bullets, typesButton, typesPanel, lead, basis, honestNote } from './analysis-parts.js?v=1798041392';
+import { bullets, typesButton, typesPanel, lead, basis, honestNote } from './analysis-parts.js?v=1798042240';
 import { knownPlace } from './places.js';
+import { readScene, drawPlace, drawThing } from './scene-art.js?v=1798042240';
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DRAFT_KEY = 'baby-sim-custom-draft-zh';
@@ -224,8 +225,23 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
       message = friendly(error); go('custom-error');
     }
   }
+  // Scenery for this scenario, prepared while the analysis runs. Anything that fails is simply left out.
+  const sceneKey = () => [intake.where, intake.when, intake.what].map(v => String(v || '').trim()).join('|');
+  let scenery = null;
+  const sceneryNow = () => (scenery?.key === sceneKey() ? scenery : null);
+  async function prepareScenery() {
+    if (sceneryNow()) return;
+    const mine = scenery = { key: sceneKey(), place: null, bg: '', things: [], names: [] };
+    try {
+      const seen = await readScene(intake);
+      mine.place = seen.place; mine.names = seen.things.map(t => t.name);
+      if (seen.placeName) drawPlace(seen.placeName).then(url => { mine.bg = url; }).catch(() => {});
+      seen.things.forEach((t, i) => drawThing(t.name).then(pic => { mine.things = [...mine.things, { ...pic, size: t.size, slot: i }]; }).catch(() => {}));
+    } catch { if (scenery === mine && !mine.place) scenery = null; }   // may be tried again
+  }
   function requestAnalysis() {
     tidyQuestion();
+    prepareScenery();
     analysis = null; saved = false; practice = null; feedback = null; pastPractice = [];
     choice = { text: String(intake.parentDid || '').trim(), level: null };
     retryAction = requestAnalysis;
@@ -240,7 +256,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
   function requestPractice() {
     practicePick = null; reason = ''; feedback = null;
     retryAction = requestPractice;
-    runAI('custom-practice-loading', opts => makePractice(intake, analysis, ctx(), pastPractice, opts), result => {
+    runAI('custom-practice-loading', opts => makePractice(intake, { ...analysis, things: sceneryNow()?.names || [] }, ctx(), pastPractice, opts), result => {
       practice = result; pastPractice.push(result.situation); order = shuffle();
       G.chosen = null; run(['jump', 11.6]);
       talk?.('custom-choose', [...practice.beats, { mood: practice.childMood, who: `${name()}${stage() === 'infant' ? '的信号' : ''}`, text: practice.childLine }]);
@@ -289,6 +305,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     // The background follows the whole scenario. While the parent is still writing it goes by their words;
     // once the AI has read everything, its choice is used for the analysis and the practice question.
     place() {
+      if (sceneryNow()?.place) return scenery.place;
       if (analysis?.place && !['custom-intake', 'custom-loading', 'custom-error'].includes(G.phase)) return analysis.place;
       const where = knownPlace(intake.where), inStory = knownPlace(intake.what);
       if (where && where !== 'living') return where;
@@ -296,6 +313,8 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
       if (ROOMS.includes(inStory)) return inStory;   // “at home”, and the story names the room
       return BEDTIME.test(intake.when || '') ? 'room' : 'living';
     },
+    // Drawn background and things, shown once they are ready
+    art: () => (G.phase === 'custom-error' ? null : sceneryNow()),
     recap: () => ['custom-choose', 'custom-why'].includes(G.phase) && practice ? { title: practice.setting, text: practice.summary, line: practice.childLine, who: name() } : null,
     stop() { token++; },
     // One step back; false means leave this mode.
