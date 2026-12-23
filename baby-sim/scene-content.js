@@ -160,3 +160,50 @@ SCENE_INFO.bed.teen.extraTurns=[
  xturn('We tried the plan for a week. Can we check how it went?', ['“Yes. What worked for you, and what would you change? I’ll share what I noticed too.”','“Sure. It seemed fine.”','“I said we’d review it, but let’s just forget the plan.”','“There’s nothing to review. You follow my rules.”','“Bring up that phone again and I’ll slap you.”'],['trust','decisions','boundaries','voice'],
   ['“Weeknights were fine. Fridays were harder. Can we adjust that?”','“Yeah. I think it went okay.”','“So we made a plan for nothing?” Mia frowns.','“Then why did we even make it?” Mia leaves the room.','Mia drops the subject and avoids you for the evening.']),
 ];
+
+// The child's face for each opening line, then for the child's own first words.
+const MOODS = {
+  tower: { toddler: ['happy','sad','curious','sad'], preschool: ['happy','sad','cry'] },
+  milk: { infant: ['happy','curious','cry','sad'], toddler: ['happy','sad','curious','sad'] },
+  bed: { infant: ['sleepy','curious','cry','sad'], toddler: ['curious','happy','sleepy','sad'] },
+  share: { toddler: ['happy','curious','sad','cry'] },
+  store: { infant: ['happy','curious','sad','cry'], toddler: ['happy','curious','happy','sad'] },
+};
+export const openingMoods = (scene, stage) => MOODS[scene]?.[stage] || ['happy','sad','curious','sad'];
+
+// Round one: five clearly different things a parent might do, with the child's reaction to each (levels 1 to 5).
+const OPENERS = {
+  tower: { toddler: [
+    ['Kneel down: “It fell. That’s so sad. Pick a block and we’ll build it again from the bottom.”','“Red one!” Mia wipes their eyes and sets a block on the floor.'],
+    ['Give a hug: “It’s okay, it’s okay. Don’t be sad.”','Mia leans into you, still looking at the fallen blocks.'],
+    ['“We said clean up first, then cartoons… Oh, never mind. You can watch now.”','“Cartoon!” Mia runs off. The blocks stay all over the floor.'],
+    ['“How many times have I told you to slow down? You’re so clumsy.”','“Me clumsy…” Mia puts down the block and looks at the floor.'],
+    ['“Keep crying and I’ll hit you.”','Mia goes silent at once and backs away from you.']] },
+  milk: { toddler: [
+    ['Hand over a cloth: “The milk spilled. Did that scare you? Let’s wipe it up. You do this side.”','“Me wipe!” Mia pats the table with the cloth.'],
+    ['“It’s okay, I’ll get it.” Then clean it up yourself.','Mia relaxes and sits watching you wipe.'],
+    ['“You’re supposed to drink from your own cup… Oh, forget it. I’ll just feed you from now on.”','“You do it!” Mia opens wide and won’t touch the cup again.'],
+    ['“Look what you did! Why are you so careless?”','“Sorry…” Mia shrinks back in the chair.'],
+    ['“Spill it again and I’ll slap your hand.”','Mia freezes, eyes wide, and pulls their hands off the table.']] },
+  bed: { toddler: [
+    ['“You want more, don’t you? Stories are done for today. Do you want to cuddle Bear or Bunny?”','“Bear!” Mia hugs the bear and wriggles under the blanket.'],
+    ['Give a kiss: “Okay, time to sleep. Good night.”','“Night…” Mia lies down, eyes still on the book.'],
+    ['“We said just one book… Okay, fine. Three more.”','“Three!” Mia bounces on the bed, wide awake.'],
+    ['“You’re so annoying! It’s always something with you.”','Mia drops the book and pulls the blanket over their face.'],
+    ['“Close your eyes right now or I’ll spank you.”','Mia goes stiff and silent under the blanket.']] },
+  share: { toddler: [
+    ['“That’s your favorite truck. It’s hard to let go, isn’t it? Two more minutes, then it’s Sam’s turn.”','“My turn… then Sam.” Mia keeps playing, calmer now.'],
+    ['“Let’s all play nicely and be good friends.”','Mia looks at you, then at Sam, and still holds on to the truck.'],
+    ['“We said we’d take turns… Oh, never mind. Keep it if you don’t want to share.”','“Mine!” Mia hugs the truck tighter. Sam starts to cry.'],
+    ['“Why are you so selfish? Look how nicely Sam shares.”','“Not selfish…” Mia lets go and looks down.'],
+    ['“Let go or I’ll slap your hand.”','Mia lets go and backs away, eyes wide.']] },
+  store: { toddler: [
+    ['Kneel down: “You really want it, I know. No snacks today. You pick: apples or pears?”','“Pears!” Mia points, still sniffling.'],
+    ['“Not today, sweetie. Let’s go.”','Mia pouts and follows you, looking back at every step.'],
+    ['“We said no snacks… Oh, fine. Stop crying and take it.”','“Mine!” Mia grabs it and stops crying right away.'],
+    ['“Stop embarrassing me! Everyone is staring at you.”','Mia drops their arm and stares at the floor.'],
+    ['“Keep crying and I’ll hit you.”','Mia stands stiff beside the cart, not making a sound.']] },
+};
+export const opener = (scene, stage) => { const o = OPENERS[scene]?.[stage]; return o ? { choices: o.map(x => x[0]), replies: o.map(x => x[1]) } : null; };
+// What stays in the picture, so the next part of the story matches the screen.
+export const ON_SCREEN = { tower: 'the blocks are scattered on the floor and nothing is rebuilt yet', milk: 'the child and a small table are still in the kitchen, and some milk or water has not been wiped up', bed: 'the child is still awake, with a pillow, a storybook and a night light nearby', share: 'the child is with the toys and Sam is still there', store: 'they are still in the store, with the shopping basket next to the child' };

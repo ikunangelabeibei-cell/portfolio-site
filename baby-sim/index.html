@@ -5,6 +5,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Baby Sim · Everyday Moments</title>
+<meta name="description" content="Baby Sim: practice how you talk with your child. Pick an everyday scene, try a response, and see research-based analysis and suggestions.">
 <style>
   :root {
     --ink: #3b2a2f;
@@ -84,7 +85,7 @@
   .stylepill { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
     text-transform: none; letter-spacing: 0; color: #fff; vertical-align: 1px; }
   .fb-sec { display: flex; justify-content: space-between; align-items: baseline; margin: 12px 2px 6px; }
-  .fb-sec b { font-family: Georgia, serif; font-weight: 400; color: var(--accent); font-size: 19px; }
+  .fb-sec b { font-family: Georgia, sans-serif; font-weight: 400; color: var(--accent); font-size: 19px; }
   .fb-sec span { font-size: 11px; color: var(--muted); }
   .ind { display: grid; grid-template-columns: 1fr 96px 42px; gap: 8px; align-items: center; padding: 5px 2px; border-top: 1px solid #f1e8e8; }
   .ind .nm { font-size: 13.5px; font-weight: 600; line-height: 1.15; }
@@ -189,7 +190,7 @@
   .scard.hover { border-color: #8f86e8; }
   .scard.picked { border-color: var(--accent); background: #fff4f6; transform: scale(1.04); }
 
-  #rewind { position: absolute; inset: 0; display: grid; place-items: center; font-size: 30px; font-family: Georgia, serif;
+  #rewind { position: absolute; inset: 0; display: grid; place-items: center; font-size: 30px; font-family: Georgia, sans-serif;
     color: var(--ink); background: rgba(255, 250, 247, .75); backdrop-filter: blur(6px); }
 
   #cursor { position: absolute; left: 0; top: 0; width: 28px; height: 28px; opacity: 0; transition: opacity .25s;
@@ -261,7 +262,7 @@
   #options, #feedback, #reflect, #narr, #said, #rewind, #endcard { display: none !important; }
   #practice { pointer-events: auto; position: absolute; right: 24px; top: 84px; bottom: 64px; width: min(460px, calc(100vw - 48px)); padding: 24px; overflow-y: auto; border-radius: 24px; background: var(--panel); box-shadow: 0 12px 45px #50303225; user-select: text; }
   #practice[hidden] { display: none; }
-  #practice h2 { font: 32px Georgia, serif; margin: 8px 0 14px; }
+  #practice h2 { font: 32px Georgia, sans-serif; margin: 8px 0 14px; }
   #practice h3 { font-size: 17px; margin-bottom: 6px; }
   #practice p { line-height: 1.5; }
   .eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .09em; color: var(--accent); }
@@ -281,7 +282,7 @@
   .progress { display: flex; gap: 6px; }
   .progress span { flex: 1; height: 5px; background: #e7dede; border-radius: 4px; }
   .progress .active { background: var(--accent); }
-  .prompt { font: 22px Georgia,serif; }
+  .prompt { font: 22px Georgia, sans-serif; }
   .context, .response-card { background: #f0edf9; padding: 12px; border-radius: 14px; font-size: 14px; }
   .journal-turn { border-bottom: 1px solid #e8dede; padding: 12px 0; }
   .journal-turn small { display: block; color: var(--muted); margin-top: 5px; }
@@ -341,7 +342,7 @@
     #practice[data-phase="intro"], #practice[data-phase="react"] { top: 45vh; }
     #practice[data-phase="choose"] { top: 38vh; }
     #practice[data-phase="choose"] h2 { font-size: 26px; }
-    .mobile-dialogue { display: block; font: 19px Georgia,serif; line-height: 1.4; }
+    .mobile-dialogue { display: block; font: 19px Georgia, sans-serif; line-height: 1.4; }
     #bubble { display: none; }
     .development-row { grid-template-columns: minmax(100px,1fr) 66px 82px; gap: 7px; }
     .development-head { display: block; }
@@ -350,10 +351,10 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=Figtree:wght@400;500;700&family=Baloo+2:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="simulator-ui.css">
-<link rel="stylesheet" href="custom-ui.css">
-<link rel="stylesheet" href="pro-theme.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=Noto+Serif+SC:wght@500;600&family=Figtree:wght@400;500;700&family=Baloo+2:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="simulator-ui.css?v=1798006260">
+<link rel="stylesheet" href="custom-ui.css?v=1798006260">
+<link rel="stylesheet" href="pro-theme.css?v=1798006260">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -379,31 +380,22 @@
     <button class="start" id="beginBtn">Start</button>
   </div>
 
-  <div id="creator" class="panel fade">
-    <div class="panel-head ctitle">Choose an appearance <button class="dice" id="dice">🎲 Surprise me</button></div>
-    <div class="tabs">
-      <button class="tab" data-cat="gender">Gender</button>
-      <button class="tab" data-cat="face">Face</button>
-      <button class="tab" data-cat="skin">Skin</button>
-      <button class="tab" data-cat="hair">Hair</button>
-      <button class="tab" data-cat="outfit">Clothes</button>
-    </div>
-    <div class="section" id="secCarousel">
-      <div class="stage">
-        <button class="arrow" id="arrL">‹</button>
-        <div class="viewport" id="viewport"><div class="strip" id="strip"></div></div>
-        <button class="arrow" id="arrR">›</button>
-      </div>
-      <div class="optname" id="optName"></div>
-      <div class="dots" id="dots"></div>
-      <div id="hairColors"><div class="sublabel">Hair color</div><div class="swatches" id="swatches"></div></div>
-    </div>
-    <div class="section" id="secSkin">
-      <div class="slider" id="skinTrack"><div class="knob" id="skinKnob"></div></div>
-      <div class="optname">Skin color</div>
-      <div class="sublabel">Drag to choose · every child is unique</div>
-    </div>
-    <button class="start" id="startBtn">Start the moment →</button>
+  <div id="creator" class="panel fade wardrobe" aria-label="Customize your baby">
+    <label class="wr-name" for="wrName"><span>Baby’s name</span><input id="wrName" maxlength="24" autocomplete="off" placeholder="Your child’s name or nickname"></label>
+    <nav class="wr-tabs" role="tablist" aria-label="Categories">
+      <button class="tab" data-cat="gender" role="tab"><span class="wr-ico">👶</span><em>Baby</em></button>
+      <button class="tab" data-cat="face" role="tab"><span class="wr-ico">🙂</span><em>Face</em></button>
+      <button class="tab" data-cat="eye" role="tab"><span class="wr-ico">👀</span><em>Eyes</em></button>
+      <button class="tab" data-cat="brow" role="tab"><span class="wr-ico"><svg viewBox="0 0 24 24" width="24" aria-hidden="true"><path d="M3 14 Q7 8 11 11 M13 11 Q17 8 21 14" fill="none" stroke="#5a3a22" stroke-width="3" stroke-linecap="round"/></svg></span><em>Brows</em></button>
+      <button class="tab" data-cat="nose" role="tab"><span class="wr-ico">👃</span><em>Nose</em></button>
+      <button class="tab" data-cat="skin" role="tab"><span class="wr-ico">🎨</span><em>Skin</em></button>
+      <button class="tab" data-cat="hair" role="tab"><span class="wr-ico">💇</span><em>Hair</em></button>
+      <button class="tab" data-cat="hairColor" role="tab"><span class="wr-ico"><i class="hc-dot"></i></span><em>Color</em></button>
+      <button class="tab" data-cat="outfit" role="tab"><span class="wr-ico">👕</span><em>Clothes</em></button>
+    </nav>
+    <div class="wr-cabinet"><div class="wr-grid" id="wrGrid" role="listbox" aria-label="Options"></div></div>
+    <div class="wr-detail" id="wrDetail" aria-live="polite"></div>
+    <div class="wr-foot"><button class="dice" id="dice">🎲 Surprise me</button><button class="start" id="startBtn">Done →</button></div>
   </div>
 
   <div id="bubble" class="bubble fade">Uh-oh… my tower fell down.<br>Can you help me?</div>
@@ -431,8 +423,7 @@
     <div class="fb-sec"><b>Development check-in</b><span>compared with before the moment</span></div>
     <div id="indicators"></div>
     <p class="why" id="fbWhy"></p>
-    <p class="note">Areas drawn from domains used in early-childhood screeners (e.g. ASQ:SE-2) and research on attachment and
-      “serve-and-return” interaction. One moment doesn’t define a child — these show direction, not a measurement.</p>
+    <p class="note">Areas drawn from domains used in early-childhood screeners (e.g. ASQ:SE-2) and research on attachment and “serve-and-return” interaction. One moment doesn’t define a child. These show direction, not a measurement.</p>
     <div id="fbBtns"><button class="retry" id="retry">↺ Try a different response</button>
     <button class="next-btn" id="finishBtn">Finish &amp; reflect →</button></div>
   </div>
@@ -449,11 +440,10 @@
     </section>
     <section class="rstep">
       <div class="panel-head">On a tired, rushed day, which sounds more like you?</div>
-      <button class="opt" id="h0"><b>✕</b>Closer to the critical one — I tend to get sharp</button>
+      <button class="opt" id="h0"><b>✕</b>Closer to the critical one: I tend to get sharp</button>
       <button class="opt" id="h1"><b>~</b>Somewhere in between</button>
-      <button class="opt" id="h2"><b>♥</b>Closer to the warm one — I usually stay calm</button>
-      <div class="insight" id="insight"><b>Your pattern</b>You already know the warm response. The hard part is reaching for it
-        under stress — being tired, rushed, or worried about mess are the most common triggers. Noticing that is the first step.</div>
+      <button class="opt" id="h2"><b>♥</b>Closer to the warm one: I usually stay calm</button>
+      <div class="insight" id="insight"><b>Your pattern</b>You already know the warm response. The hard part is reaching for it under stress. Noticing that is the first step.</div>
     </section>
     <section class="rstep">
       <div class="panel-head">Try this next time</div>
@@ -488,7 +478,10 @@
 
 <script type="module">
 history.scrollRestoration = "manual";
-import { createPractice } from './practice.js';
+import { createPractice } from './practice.js?v=1798006260';
+import { createStage } from './stage2d.js?v=1798006260';
+import { setBoy } from './pronoun.js';
+import { faceThumb } from './baby2d.js?v=1798006260';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -505,7 +498,7 @@ const pulse = (t, a, b, f = 0.4) => smooth(a, a + f, t) * (1 - smooth(b - f, b, 
 
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -515,8 +508,6 @@ renderer.toneMappingExposure = 0.92;
 
 const scene = new THREE.Scene();
 const bgWarm = new THREE.Color('#d9eaf7'), bgCool = new THREE.Color('#9fa9bd');
-scene.background = bgWarm.clone();
-scene.fog = new THREE.Fog(bgWarm.clone(), 9, 18);
 
 const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 60);
 
@@ -884,15 +875,25 @@ function skinAt(v, out = new THREE.Color()) {
   const x = clamp(v) * (SKIN_STOPS.length - 1), i = Math.min(SKIN_STOPS.length - 2, Math.floor(x));
   return out.copy(SKIN_STOPS[i]).lerp(SKIN_STOPS[i + 1], x - i);
 }
-const HAIR_COLORS = ['#6b4a33', '#1c1514', '#d9aa5f', '#9a4a2c', '#3a2518'];
+const HAIR_COLORS = ['#6b4a33', '#1c1514', '#e09d55', '#9a4a2c', '#3a2518', '#8f5936'];
 const OUTFITS = {
-  onesie:   { top: '#ffd46e', belly: '#fff2cc', arms: 'top', legs: '#ffd46e', feet: 'skin' },
-  dress:    { top: '#f7a1bd', belly: '#ffd3e1', arms: 'skin', legs: 'skin', feet: '#ffffff', skirt: true, sash: true, sleeves: true },
-  overalls: { top: '#5f86c4', belly: '#86a9dd', arms: '#ff9e80', legs: '#5f86c4', feet: '#ffffff' },
-  tshirt:   { top: '#8fd3b3', belly: '#b5e6cf', arms: 'skin', legs: '#6c7fb3', feet: '#ffffff', sleeves: true },
+  duck:       { top: '#ffd46e', belly: '#fff2cc', arms: 'top', legs: '#ffd46e', feet: 'skin' },
+  cloud:      { top: '#a9d4f5', belly: '#e6f3fd', arms: 'top', legs: '#a9d4f5', feet: '#ffffff' },
+  mint:       { top: '#9fdcc3', belly: '#e3f6ee', arms: 'top', legs: '#9fdcc3', feet: 'skin' },
+  bear:       { top: '#c89b72', belly: '#f1dcc4', arms: 'top', legs: '#c89b72', feet: '#8a6244' },
+  strawberry: { top: '#f7a1bd', belly: '#ffd3e1', arms: 'skin', legs: 'skin', feet: '#ffffff', skirt: true, sash: true, sleeves: true },
+  lavender:   { top: '#c9b3ec', belly: '#ece3fa', arms: 'skin', legs: 'skin', feet: '#ffffff', skirt: true, sash: true, sleeves: true },
+  overalls:   { top: '#5f86c4', belly: '#86a9dd', arms: '#ff9e80', legs: '#5f86c4', feet: '#ffffff' },
+  dino:       { top: '#8fd3b3', belly: '#b5e6cf', arms: 'skin', legs: '#6c7fb3', feet: '#ffffff', sleeves: true },
 };
-
-// little SVG thumbnails for the option cards
+// baby clothes drawn on a little wooden hanger
+const hanger = `<path d="M32 4 q5 0 5 5 q0 3 -5 5" stroke="#b07a45" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M10 20 L32 13 L54 20" stroke="#b07a45" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+const snaps = c => [38, 44, 50].map(y => `<circle cx="32" cy="${y}" r="1.4" fill="${c}"/>`).join('');
+const onesieSvg = (top, belly, extra = '') => hanger + `<path d="M20 18 H44 L56 27 L50 34 L45 30 V50 Q45 58 39 58 H35 V52 H29 V58 H25 Q19 58 19 50 V30 L14 34 L8 27 Z" fill="${top}"/><ellipse cx="32" cy="38" rx="8" ry="10" fill="${belly}"/><path d="M29 52 H35" stroke="${belly}" stroke-width="2" stroke-linecap="round"/>` + extra;
+const dressSvg = (top, belly) => hanger + `<path d="M24 18 H40 L46 24 L42 30 L52 58 H12 L22 30 L18 24 Z" fill="${top}"/><rect x="21" y="29" width="22" height="4" rx="2" fill="#fff"/><path d="M12 58 q5 -4 10 0 q5 -4 10 0 q5 -4 10 0 q5 -4 10 0" stroke="${belly}" stroke-width="3" fill="none"/>`;
+const overallSvg = hanger + `<path d="M20 18 H44 L54 26 L48 32 V30 H16 V32 L10 26 Z" fill="#ff9e80"/><path d="M19 28 H45 V48 Q45 58 39 58 H35 V50 H29 V58 H25 Q19 58 19 48 Z" fill="#5f86c4"/><rect x="21" y="17" width="4" height="13" fill="#5f86c4"/><rect x="39" y="17" width="4" height="13" fill="#5f86c4"/><circle cx="23" cy="30" r="2" fill="#ffd46e"/><circle cx="41" cy="30" r="2" fill="#ffd46e"/><rect x="27" y="34" width="10" height="7" rx="2" fill="#86a9dd"/>`;
+const dinoSvg = hanger + `<path d="M20 18 H44 L54 26 L48 32 L45 30 V40 H19 V30 L16 32 L10 26 Z" fill="#8fd3b3"/><path d="M24 24 l3 -4 l3 4 l3 -4 l3 4 l3 -4 l3 4" fill="#5fb390"/><path d="M19 40 H45 L44 58 H35 L32 48 L29 58 H20 Z" fill="#6c7fb3"/>`;
+// little SVG thumbnails// little SVG thumbnails for the option cards
 const HC = '#3a2a24';
 const face = (rx = 18, ry = 18, cheeks = 4) => `<ellipse cx="32" cy="36" rx="${rx}" ry="${ry}" fill="#f3cba8"/>
   <circle cx="26" cy="36" r="2.2" fill="#2a1d22"/><circle cx="38" cy="36" r="2.2" fill="#2a1d22"/>
@@ -903,32 +904,69 @@ const tuftSvg = `<path d="M32 19 q7 -7 1 -11" stroke="${HC}" stroke-width="3" fi
 const topCap = `<path d="M14 33 C14 12 50 12 50 33 Q32 24 14 33 Z" fill="${HC}"/>`;
 const OPTIONS = {
   gender: [
-    { id: 'unspecified', name: 'Not specified', icon: face() + tuftSvg },
-    { id: 'girl', name: 'Girl', icon: face() + tuftSvg + bowSvg },
-    { id: 'boy', name: 'Boy', icon: face() + tuftSvg + `<path d="M17 24 Q32 8 47 24 Z" fill="#7cc6ff"/><rect x="40" y="21" width="12" height="4" rx="2" fill="#7cc6ff"/>` },
+    { id: 'unspecified', name: 'Not specified', icon: face() + tuftSvg, desc: 'No gender chosen. Scenes use your baby’s name.', tags: ['Default'], say: 'I’m just me!' },
+    { id: 'girl', name: 'Girl', icon: face() + tuftSvg + bowSvg, desc: 'A little girl with a pink bow clip in her hair.', tags: ['Hair bow'], say: 'See my bow!' },
+    { id: 'boy', name: 'Boy', icon: face() + tuftSvg + `<path d="M32 57 l-10 -6 v12 z M32 57 l10 -6 v12 z" fill="#5fa8e0"/><circle cx="32" cy="57" r="3" fill="#3f86c0"/>`, desc: 'A little boy with a small blue bow tie.', tags: ['Bow tie'], say: 'See my bow tie!' },
   ],
   face: [
-    { id: 'round', name: 'Round', icon: face(), scale: [1, 1, 1], cheek: 1 },
-    { id: 'oval', name: 'Oval', icon: face(15, 21, 3), scale: [0.96, 1.05, 0.98], cheek: 0.85 },
-    { id: 'chubby', name: 'Chubby cheeks', icon: face(21, 17, 6), scale: [1.04, 0.97, 1.02], cheek: 1.3 },
+    { id: 'round', name: 'Round', live: true, desc: 'A soft, round chin. The classic baby face.', tags: ['Rounded'], say: 'Squish my cheeks!' },
+    { id: 'oval', name: 'Oval', live: true, desc: 'Slimmer cheeks and a smooth, longer chin.', tags: ['Gentle'], say: 'I’m a bit bigger now!' },
+    { id: 'chubby', name: 'Chubby cheeks', live: true, desc: 'Full, squishy cheeks.', tags: ['Baby cheeks'], say: 'Hehe, so squishy!' },
+    { id: 'heart', name: 'Heart', live: true, desc: 'A wide forehead and a small, pointed chin.', tags: ['Small chin'], say: 'Look at my little chin!' },
+  ],
+  eye: [
+    { id: 'round', name: 'Big round eyes', live: true, desc: 'Big, round and sparkly.', tags: ['Rounded'], say: 'I see you!' },
+    { id: 'almond', name: 'Almond eyes', live: true, desc: 'Slightly narrower, with corners that lift a little.', tags: ['Soft'], say: 'Blink, blink!' },
+    { id: 'single', name: 'Monolid eyes', live: true, desc: 'Smooth lids with no crease.', tags: ['Fresh'], say: 'I’m looking at you!' },
+    { id: 'phoenix', name: 'Upturned eyes', live: true, desc: 'Longer eyes with corners that sweep up.', tags: ['Long'], say: 'Don’t I look cool?' },
+    { id: 'puppy', name: 'Puppy eyes', live: true, desc: 'Corners that dip a little. Very sweet.', tags: ['Sweet'], say: 'Can I have a hug?' },
+    { id: 'small', name: 'Small round eyes', live: true, desc: 'Little round eyes with a cute smile.', tags: ['Small'], say: 'Hehe!' },
+  ],
+  brow: [
+    { id: 'natural', name: 'Natural brows', live: true, desc: 'A soft, natural curve.', tags: ['Natural'], say: 'These are my brows!' },
+    { id: 'straight', name: 'Straight brows', live: true, desc: 'Flat, straight brows.', tags: ['Straight'], say: 'Nice and straight!' },
+    { id: 'thick', name: 'Thick brows', live: true, desc: 'Full, bushy brows.', tags: ['Full'], say: 'Big brave brows!' },
+    { id: 'light', name: 'Light brows', live: true, desc: 'Faint and soft, like brand-new fuzz.', tags: ['Light'], say: 'So soft!' },
+    { id: 'raised', name: 'Raised brows', live: true, desc: 'Ends that lift a little. Full of energy.', tags: ['Lively'], say: 'I’m ready to go!' },
+  ],
+  nose: [
+    { id: 'button', name: 'Button nose', live: true, desc: 'A little round nose.', tags: ['Rounded'], say: 'Boop my nose!' },
+    { id: 'small', name: 'Tiny nose', live: true, desc: 'Just a tiny, dainty nose.', tags: ['Small'], say: 'Sniff, smells good!' },
+    { id: 'high', name: 'High bridge', live: true, desc: 'A higher bridge and a slightly longer nose.', tags: ['Defined'], say: 'Look at my nose!' },
+    { id: 'wide', name: 'Wide nose', live: true, desc: 'A broader, rounder tip.', tags: ['Full'], say: 'Hmph!' },
+  ],
+  hairColor: [
+    { id: 'hc0', name: 'Chestnut brown', live: true, desc: 'The original color: a soft chestnut brown.', tags: ['Hair color'], say: 'Look at my hair!' },
+    { id: 'hc1', name: 'Black', live: true, desc: 'Shiny black hair.', tags: ['Hair color'], say: 'Look at my hair!' },
+    { id: 'hc2', name: 'Blond', live: true, desc: 'Warm, light blond.', tags: ['Hair color'], say: 'Look at my hair!' },
+    { id: 'hc3', name: 'Auburn', live: true, desc: 'Brown with a touch of red.', tags: ['Hair color'], say: 'Look at my hair!' },
+    { id: 'hc4', name: 'Dark brown', live: true, desc: 'Deep brown, almost black.', tags: ['Hair color'], say: 'Look at my hair!' },
+    { id: 'hc5', name: 'Light brown', live: true, desc: 'A light, sunny brown.', tags: ['Hair color'], say: 'Look at my hair!' },
   ],
   hair: [
-    { id: 'tuft', name: 'Baby tuft', icon: face() + tuftSvg },
-    { id: 'bob', name: 'Short hair', icon: `<rect x="12" y="24" width="40" height="30" rx="12" fill="${HC}"/>` + face() + topCap },
-    { id: 'pigtails', name: 'Pigtails', icon: `<circle cx="11" cy="30" r="8" fill="${HC}"/><circle cx="53" cy="30" r="8" fill="${HC}"/>` + face() + topCap },
-    { id: 'curly', name: 'Curly', icon: face() + [14, 20, 27, 34, 41, 47, 51, 13].map((x, i) => `<circle cx="${x + 1}" cy="${[28, 19, 14, 13, 15, 20, 28, 36][i]}" r="7" fill="${HC}"/>`).join('') },
+    { id: 'tuft', name: 'Baby tuft', icon: face() + tuftSvg, desc: 'One little tuft that sticks up on top.', tags: ['Ages 0–1'], say: 'My tuft is up!' },
+    { id: 'bob', name: 'Bowl cut', desc: 'A round cut with straight bangs.', tags: ['Ages 1–3'], say: 'New haircut!', icon: `<rect x="12" y="24" width="40" height="30" rx="12" fill="${HC}"/>` + face() + topCap },
+    { id: 'pigtails', name: 'Top bun', desc: 'Hair gathered up in a little bun.', tags: ['Ages 1–3'], say: 'Wiggle, wiggle!', icon: `<circle cx=\"32\" cy=\"8\" r=\"8\" fill=\"${HC}\"/>` + face() + topCap },
+    { id: 'curly', name: 'Curly', desc: 'Soft, natural curls.', tags: ['Natural curls'], say: 'My hair is curly!', icon: face() + [14, 20, 27, 34, 41, 47, 51, 13].map((x, i) => `<circle cx="${x + 1}" cy="${[28, 19, 14, 13, 15, 20, 28, 36][i]}" r="7" fill="${HC}"/>`).join('') },
   ],
   outfit: [
-    { id: 'onesie', name: 'Onesie', icon: `<circle cx="14" cy="24" r="7" fill="#ffd46e"/><circle cx="50" cy="24" r="7" fill="#ffd46e"/><rect x="16" y="14" width="32" height="40" rx="15" fill="#ffd46e"/><ellipse cx="32" cy="36" rx="9" ry="11" fill="#fff2cc"/>` },
-    { id: 'overalls', name: 'Overalls', icon: `<rect x="12" y="14" width="40" height="18" rx="8" fill="#ff9e80"/><rect x="18" y="24" width="28" height="30" rx="6" fill="#5f86c4"/><rect x="20" y="12" width="4" height="14" fill="#5f86c4"/><rect x="40" y="12" width="4" height="14" fill="#5f86c4"/><circle cx="24" cy="29" r="2" fill="#ffd46e"/><circle cx="40" cy="29" r="2" fill="#ffd46e"/>` },
-    { id: 'dress', name: 'Dress', icon: `<circle cx="20" cy="18" r="6" fill="#f7a1bd"/><circle cx="44" cy="18" r="6" fill="#f7a1bd"/><path d="M23 14 H41 L52 54 H12 Z" fill="#f7a1bd"/><rect x="21" y="27" width="22" height="4" rx="2" fill="#fff"/><path d="M12 54 H52" stroke="#fff" stroke-width="3"/>` },
-    { id: 'tshirt', name: 'T-shirt & pants', icon: `<path d="M18 12 H46 L54 22 L47 27 V36 H17 V27 L10 22 Z" fill="#8fd3b3"/><path d="M18 36 H46 L45 56 H35 L32 44 L29 56 H19 Z" fill="#6c7fb3"/>` },
+    { id: 'duck', name: 'Duck onesie', icon: onesieSvg('#ffd46e', '#fff2cc', '<circle cx="32" cy="36" r="3.5" fill="#ff9e3d"/>'), desc: 'A soft cotton onesie in warm yellow.', tags: ['Soft cotton', 'Ages 0–1'], say: 'Yellow like a duckling!' },
+    { id: 'cloud', name: 'Cloud onesie', icon: onesieSvg('#a9d4f5', '#e6f3fd'), desc: 'Light blue with clouds. Perfect for naps.', tags: ['Breathable', 'Ages 0–1'], say: 'So soft… sleepy…' },
+    { id: 'mint', name: 'Mint onesie', icon: onesieSvg('#9fdcc3', '#e3f6ee', '<path d="M19 30 H45 M19 44 H45" stroke="#e3f6ee" stroke-width="2.5"/>'), desc: 'Fresh mint green, just right for summer.', tags: ['Fresh', 'Ages 0–2'], say: 'Cool and comfy!' },
+    { id: 'bear', name: 'Bear onesie', icon: onesieSvg('#c89b72', '#f1dcc4', '<circle cx="26" cy="20" r="3" fill="#8a6244"/><circle cx="38" cy="20" r="3" fill="#8a6244"/>'), desc: 'Warm brown bear style for cold days.', tags: ['Extra warm', 'Ages 0–2'], say: 'I’m a bear! Rawr!' },
+    { id: 'strawberry', name: 'Berry dress', icon: dressSvg('#f7a1bd', '#ffd3e1'), desc: 'A fluffy pink dress with strawberries.', tags: ['Fluffy skirt', 'Ages 1–3'], say: 'Watch me twirl!' },
+    { id: 'lavender', name: 'Lavender dress', icon: dressSvg('#c9b3ec', '#ece3fa'), desc: 'A light purple dress for the park.', tags: ['Light', 'Ages 1–3'], say: 'Purple! So pretty!' },
+    { id: 'overalls', name: 'Denim overalls', icon: overallSvg, desc: 'Tough overalls, made for crawling.', tags: ['Tough', 'Ages 1–3'], say: 'I can crawl anywhere!' },
+    { id: 'dino', name: 'Dino outfit', icon: dinoSvg, desc: 'A dinosaur top with little spikes.', tags: ['Playful', 'Ages 1–3'], say: 'Rawr! I’m a dinosaur!' },
   ],
+  skin: SKIN_HEX.map((c, i) => ({ id: 'skin' + i, name: ['Ivory', 'Cream', 'Wheat', 'Honey', 'Caramel', 'Cocoa', 'Deep cocoa'][i], v: i / (SKIN_HEX.length - 1),
+    icon: `<ellipse cx="32" cy="34" rx="20" ry="20" fill="${c}"/><circle cx="25" cy="34" r="2.3" fill="#2a1d22"/><circle cx="39" cy="34" r="2.3" fill="#2a1d22"/><circle cx="20" cy="41" r="4" fill="#ff9aa8" opacity=".6"/><circle cx="44" cy="41" r="4" fill="#ff9aa8" opacity=".6"/><path d="M29 43 q3 3 6 0" stroke="#9a3d45" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+    desc: 'Every baby’s skin is different, and every one is lovely.', tags: ['Skin tone'], say: 'This is me!' })),
 };
 
 let faceParams = FACE_PARAMS.round;
 function applyLook(st) {
-  const O = OUTFITS[OPTIONS.outfit[st.outfit].id], F = OPTIONS.face[st.face];
+  const O = OUTFITS[OPTIONS.outfit[st.outfit].id], F = { scale: [1, 1, 1], cheek: 1 };
   skinAt(st.skin, skin.color);
   hairMat.color.set(HAIR_COLORS[st.hairColor]);
   const paint = (m, c) => c === 'skin' ? m.color.copy(skin.color) : m.color.set(c === 'top' ? O.top : c);
@@ -937,8 +975,8 @@ function applyLook(st) {
   belly.visible = !O.skirt;
   skirt.visible = hem.visible = !!O.skirt; sash.visible = !!O.sash;
   sleeves.forEach(m => m.visible = !!O.sleeves);
-  faceParams = FACE_PARAMS[F.id];
-  headMesh.geometry = HEAD_GEOS[F.id];
+  faceParams = FACE_PARAMS.round;
+  headMesh.geometry = HEAD_GEOS.round;
   head.scale.set(...F.scale);
   for (const c of cheeks) {
     const d = new THREE.Vector3(c.userData.side * 0.52, -0.3, 0.8).normalize();
@@ -1016,6 +1054,13 @@ const parentHand = new THREE.Group(); scene.add(parentHand);
 }
 const handAway = new THREE.Vector3(2.8, 1.9, 2.2), handGoal = new THREE.Vector3();
 
+// The baby and the room are illustrations now (stage2d.js). This canvas only draws the props, with a soft shadow on the rug.
+for (const o of scene.children) if (!o.isLight && !blocks.includes(o)) o.visible = false;
+const propShadow = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({ color: '#6b4426', opacity: 0.22 }));
+propShadow.rotation.x = -Math.PI / 2; propShadow.receiveShadow = true; scene.add(propShadow);
+key.intensity = 1.7;
+const stage = createStage(canvas);
+
 // ---------- UI ----------
 const $ = id => document.getElementById(id);
 const ui = {
@@ -1026,42 +1071,52 @@ const ui = {
   h1: $('h1'), sc0: $('sc0'), insight: $('insight'), saved: $('saved'), creator: $('creator'), startBtn: $('startBtn'),
 };
 // the baby's look, edited live by the player
-const live = { tab: 'gender', gender: 0, face: 0, hair: 0, outfit: 0, hairColor: 0, skin: 0.5 };
+const live = { tab: 'gender', gender: 0, face: 0, eye: 0, brow: 0, nose: 0, hair: 0, outfit: 0, hairColor: 0, skin: 1 / 6 };
+const LOOK_KEY = 'baby-sim-look'; let lookSaved = '';
+try {
+  const saved = JSON.parse(localStorage.getItem(LOOK_KEY));
+  for (const k of ['gender', 'face', 'eye', 'brow', 'nose', 'hair', 'outfit']) if (OPTIONS[k][saved[k]]) live[k] = saved[k];
+  if (HAIR_COLORS[saved.hairColor]) live.hairColor = saved.hairColor;
+  if (saved.skin >= 0 && saved.skin <= 1) live.skin = saved.skin;
+} catch {}
+function dress() {   // redraw the baby and remember the look whenever a choice changes
+  setBoy(OPTIONS.gender[live.gender].id === 'boy');
+  const { tab, ...look } = live, now = JSON.stringify(look); if (now === lookSaved) return;
+  lookSaved = now; try { localStorage.setItem(LOOK_KEY, now); } catch {}
+  stage.dress(OPTIONS, live, HAIR_COLORS, skinIndex(live.skin));
+}
 let popAt = -99;   // wall-clock moment of the last edit (drives the little "pop")
 let W = 0;         // wall clock (idle motion), separate from the story clock
 
 const cr = {
-  tabs: [...document.querySelectorAll('.tab')], strip: $('strip'), viewport: $('viewport'), dots: $('dots'),
-  optName: $('optName'), hairColors: $('hairColors'), swatches: $('swatches'), secCarousel: $('secCarousel'),
-  secSkin: $('secSkin'), track: $('skinTrack'), knob: $('skinKnob'), arrL: $('arrL'), arrR: $('arrR'),
+  tabs: [...document.querySelectorAll('#creator .tab')], grid: $('wrGrid'), detail: $('wrDetail'),
 };
-cr.swatches.innerHTML = HAIR_COLORS.map((c, i) => `<button class="swatch" data-i="${i}" style="background:${c}"></button>`).join('');
-cr.track.style.background = `linear-gradient(90deg, ${SKIN_HEX.join(', ')})`;
-let builtCat = '';
-function renderCreator(st) {
-  cr.tabs.forEach(b => b.classList.toggle('active', b.dataset.cat === st.tab));
-  const isSkin = st.tab === 'skin';
-  cr.secCarousel.style.display = isSkin ? 'none' : '';
-  cr.secSkin.style.display = isSkin ? '' : 'none';
-  cr.knob.style.left = (st.skin * 100) + '%';
-  cr.knob.style.background = '#' + skinAt(st.skin).getHexString();
-  if (isSkin) return;
-  const opts = OPTIONS[st.tab], idx = st[st.tab];
-  const rebuilt = builtCat !== st.tab;
-  if (rebuilt) {
-    cr.strip.innerHTML = opts.map(o => `<div class="card2"><svg viewBox="0 0 64 64">${o.icon}</svg></div>`).join('');
-    cr.dots.innerHTML = opts.map(() => '<i></i>').join('');
-    builtCat = st.tab;
-    cr.strip.style.transition = 'none';
+const skinIndex = v => Math.round(clamp(v) * (SKIN_HEX.length - 1));
+const selIndex = st => st.tab === 'skin' ? skinIndex(st.skin) : st[st.tab];
+let builtCat = '', builtSel = -1, builtLook = '', drawing = 0;
+// Face, eyes, brows, nose and hair colour are shown on the child's own face
+async function drawThumbs(st) {
+  const run = ++drawing, tab = st.tab, base = { ...st };
+  for (const [i, el] of [...cr.grid.children].entries()) {
+    const pic = await faceThumb(stage.lookFor(OPTIONS, { ...base, [tab]: i }, HAIR_COLORS, skinIndex(base.skin)), ['eye', 'brow', 'nose'].includes(tab)).catch(() => null);
+    if (run !== drawing || !pic) return;
+    el.firstElementChild.replaceChildren(pic);
+    await new Promise(r => setTimeout(r));
   }
-  [...cr.strip.children].forEach((el, i) => el.classList.toggle('sel', i === idx));
-  [...cr.dots.children].forEach((el, i) => el.classList.toggle('on', i === idx));
-  const cardW = cr.strip.children[0].offsetWidth + 10;
-  cr.strip.style.transform = `translateX(${cr.viewport.clientWidth / 2 - idx * cardW - (cardW - 10) / 2}px)`;
-  if (rebuilt) { cr.strip.offsetWidth; cr.strip.style.transition = ''; }
-  cr.optName.textContent = opts[idx].name;
-  cr.hairColors.style.display = st.tab === 'hair' ? '' : 'none';
-  [...cr.swatches.children].forEach((el, i) => el.classList.toggle('sel', i === st.hairColor));
+}
+const lookSay = st => OPTIONS[st.tab][selIndex(st)]?.say || '';
+function renderCreator(st) {
+  const idx = selIndex(st);
+  const { tab: _, [st.tab]: __, ...others } = st, look = JSON.stringify(others);
+  if (builtCat === st.tab && builtSel === idx && builtLook === look) return;
+  cr.tabs.forEach(b => { const on = b.dataset.cat === st.tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
+  const opts = OPTIONS[st.tab];
+  if (builtCat !== st.tab) cr.grid.innerHTML = opts.map((o, i) => `<button class="wr-item" role="option" data-i="${i}"><span class="wr-art">${o.live ? '' : `<svg viewBox="0 0 64 64" aria-hidden="true">${o.icon}</svg>`}</span><span class="wr-label">${o.name}</span></button>`).join('');
+  [...cr.grid.children].forEach((el, i) => { el.classList.toggle('sel', i === idx); el.setAttribute('aria-selected', String(i === idx)); });
+  const o = opts[idx];
+  cr.detail.innerHTML = o ? `<b>✦ ${o.name}</b><p>${o.desc || ''}</p><div class="wr-tags">${(o.tags || []).map(t => `<span>${t}</span>`).join('')}</div>` : '';
+  if (opts[0].live && (builtCat !== st.tab || builtLook !== look)) drawThumbs(st); else if (!opts[0].live) drawing++;
+  builtCat = st.tab; builtSel = idx; builtLook = look;
 }
 const show = (el, on) => { el.classList.toggle('show', on); el.inert = !on; el.setAttribute('aria-hidden', String(!on)); };
 
@@ -1175,20 +1230,23 @@ function finish() {
 }
 
 // creator controls
-function step(dir) { const n = OPTIONS[live.tab].length; live[live.tab] = (live[live.tab] + dir + n) % n; popAt = W; }
-cr.arrL.onclick = () => step(-1); cr.arrR.onclick = () => step(1);
+function step(dir) {
+  if (live.tab === 'skin') { const n = SKIN_HEX.length; live.skin = ((skinIndex(live.skin) + dir + n) % n) / (n - 1); }
+  else { const n = OPTIONS[live.tab].length; live[live.tab] = (live[live.tab] + dir + n) % n; }
+  popAt = W;
+}
 cr.tabs.forEach(b => b.onclick = () => { live.tab = b.dataset.cat; });
-cr.strip.onclick = e => {
-  const i = [...cr.strip.children].indexOf(e.target.closest('.card2'));
-  if (i >= 0 && i !== live[live.tab]) { live[live.tab] = i; popAt = W; }
+const wrName = $('wrName');
+wrName.oninput = () => practice.setName(wrName.value);
+cr.grid.onclick = e => {
+  const b = e.target.closest('.wr-item'); if (!b) return;
+  const i = +b.dataset.i;
+  if (live.tab === 'skin') live.skin = OPTIONS.skin[i].v; else live[live.tab] = i;
+  popAt = W;
 };
-cr.swatches.onclick = e => { const b = e.target.closest('.swatch'); if (b) { live.hairColor = +b.dataset.i; popAt = W; } };
-const skinFrom = e => { const r = cr.track.getBoundingClientRect(); live.skin = clamp((e.clientX - r.left) / r.width); };
-cr.track.onpointerdown = e => { cr.track.setPointerCapture(e.pointerId); skinFrom(e); };
-cr.track.onpointermove = e => { if (cr.track.hasPointerCapture(e.pointerId)) skinFrom(e); };
 $('dice').onclick = () => {
-  for (const k of ['gender', 'face', 'hair', 'outfit']) live[k] = Math.floor(Math.random() * OPTIONS[k].length);
-  live.hairColor = Math.floor(Math.random() * HAIR_COLORS.length); live.skin = Math.random(); popAt = W;
+  for (const k of ['gender', 'face', 'eye', 'brow', 'nose', 'hair', 'outfit']) live[k] = Math.floor(Math.random() * OPTIONS[k].length);
+  live.hairColor = Math.floor(Math.random() * HAIR_COLORS.length); live.skin = Math.floor(Math.random() * SKIN_HEX.length) / (SKIN_HEX.length - 1); popAt = W;
 };
 $('beginBtn').onclick = () => { if (G.phase === 'title') { G.phase = 'create'; run(['play', CREATE_AT]); } };
 ui.startBtn.onclick = () => { if (G.phase === 'create') startStory(); };
@@ -1212,7 +1270,7 @@ rTabs.forEach((el, i) => { el.onclick = () => { if (i <= G.rs) { G.rs = i; G.rsA
 $('replayBtn').onclick = () => { resetRun(); startStory(); };
 $('redesignBtn').onclick = () => { resetRun(); G.phase = 'create'; run(['jump', CREATE_AT]); };
 $('restartBtn').onclick = () => {
-  resetRun(); Object.assign(live, { tab: 'gender', gender: 0, face: 0, hair: 0, outfit: 0, hairColor: 0, skin: 0.5 });
+  resetRun(); Object.assign(live, { tab: 'gender', gender: 0, face: 0, eye: 0, brow: 0, nose: 0, hair: 0, outfit: 0, hairColor: 0, skin: 0.5 });
   G.phase = 'title'; run(['jump', -INTRO], ['play', -INTRO + 3.0]);
 };
 const HABIT_TEXT = [
@@ -1327,6 +1385,7 @@ function update(t, W, dt) {
   let ohNo = pulse(t, 6.6, 8.0, 0.3);
   let talk = pulse(t, 8.0, 10.9, 0.2) + pulse(t, 23.5, 25.0, 0.2);
   let sob = sadW * pulse(t, 15.0, 22.5, 0.6);
+  dress();
   // In a practice scene the child's feelings follow the visitor's responses rather than the fixed timeline.
   // The opening (t < 11.5) keeps its own animation and blends with the scene's starting mood.
   const emo = practice.emotion(W, dt);
@@ -1342,185 +1401,18 @@ function update(t, W, dt) {
   const hello = pulse(t, -INTRO + 3.4, -INTRO + 6.2, 0.4);
   const reach = smooth(3.8, 5.2, t) * (1 - smooth(6.0, 6.7, t)), tap = pulse(t, 5.4, 5.9, 0.2);
 
-  // camera
-  // The reaction zoom is gentle so the child's head and the speech bubble stay in frame.
-  const close = (sadW * 0.9 + pulse(t, 26.4, 28.2, 0.5) * 0.55) * 0.5;
-  const narrow = renderer.domElement.clientWidth <= 700;
-  G.rcam += ((G.phase === 'reflect' ? 1 : 0) - G.rcam) * (1 - Math.exp(-dt * 2.2));
-  const reflectCam = G.rcam;
-  if (t < 0) {
-    camera.position.lerpVectors(camStart, camCreator, smooth(-INTRO, -INTRO + 4, t));
-    tmp.copy(tgtCreator);
-  } else {
-    const k = smooth(0, 3.5, t);
-    camera.position.lerpVectors(camCreator, camBase, k).lerp(camClose, close);
-    tmp.lerpVectors(tgtCreator, tgtBase, k).lerp(tgtClose, close);
-  }
-  camera.position.lerp(camReflect, reflectCam); tmp.lerp(tgtReflect, reflectCam);
-  if (emo) { camera.position.lerp(camClose, emo.push * 0.6); tmp.lerp(tgtClose, emo.push * 0.4); }   // slow push-in during the scene
-  camera.position.x += Math.sin(W * 0.35) * 0.12;
-  camera.position.y += Math.sin(W * 0.27) * 0.04;
-  // On phones the dialogue tray covers the lower half, so step back and lift the child into the top of the frame.
-  if (narrow && G.phase !== 'title') { camera.position.z += 2.8; camera.position.y += 0.3; tmp.y -= 1.25; tmp.x -= 0.75; }
-  else if (G.phase !== 'title') tmp.x -= 0.65;
-  camera.lookAt(tmp);
-
-  // lighting mood
-  key.intensity = lerp(2.2, 0.9, sadW) + 0.3 * happyW;
-  hemi.color.copy(hemiWarm).lerp(hemiCool, sadW);
-  scene.background.copy(bgWarm).lerp(bgCool, sadW * 0.8);
-  scene.fog.color.copy(scene.background);
-
-  applyLook(live);
-  const pop = pulse(W, popAt, popAt + 0.5, 0.2);
-  const turntable = smooth(-INTRO + 3, -INTRO + 5, t) * (1 - smooth(-1.5, 0, t));
-
-  // body: breathing, hops, lean, sway
-  const br = Math.sin(W * 2.3) + sob * 0.8 * Math.sin(W * 11);
-  torso.scale.set(1 + 0.012 * br, 1 + 0.018 * br, 0.9 * (1 + 0.014 * br));
-  const hop = Math.abs(Math.sin(W * 6.5)) * 0.06 * happyW * (1 - watchRestack * 0.6) * (1 - cheer * 0.5)
-    + 0.09 * surprise + cheer * Math.abs(Math.sin(W * 8)) * 0.06 + pop * 0.05;
-  bodyPivot.position.y = spring('hop', hop, dt, 320, 16);
-  const vel = springs.hop.v;
-  bodyPivot.scale.set(1 - 0.03 * clamp(vel, -1, 1), 1 + 0.05 * clamp(vel, -1, 1), 1 - 0.03 * clamp(vel, -1, 1));   // squash & stretch
-  bodyPivot.rotation.x = spring('lean', 0.14 * reach + 0.1 * sadW + 0.06 * worried + wob(W * 0.4, 1) * 0.02, dt, 60, 12);
-  bodyPivot.rotation.z = spring('sway', wob(W * 0.5, 2) * 0.035 + happyW * Math.sin(W * 4) * 0.05 * (1 - watchRestack), dt, 60, 12);
-  baby.rotation.y = spring('turn', -0.35 * sadW + 0.2 * watchRestack * happyW + Math.sin(W * 0.9) * 0.45 * turntable, dt, 40, 11);
-
-  // where is she looking?
-  scene.updateMatrixWorld();
-  head.getWorldPosition(headPos);
-  const sac = Math.floor(W / 1.1);
-  gaze.copy(camera.position);
-  gaze.x += (rand(sac) - 0.5) * 0.5; gaze.y += (rand(sac + 99) - 0.5) * 0.3;
-  gaze.lerp(towerTop, lookTower);
-  gaze.lerp(blocks[2].position, pulse(t, 6.0, 7.2, 0.15));
-  gaze.lerp(sadLook, sadW * (0.7 + 0.3 * Math.sin(W * 0.7)));
-  if (watchRestack > 0) gaze.lerp(blocks[clamp(Math.floor((t - RESTACK) / 1.3), 0, 2)].position, watchRestack * happyW * 0.9);
-  if (t < 0) gaze.lerp(panelLook, 0.6 * pulse(((W % 5) + 5) % 5, 2.5, 4.0, 0.3) * (1 - hello));
-
-  // head follows the eyes with a soft lag
-  v2.copy(gaze); bodyPivot.worldToLocal(v2); v2.sub(head.position);
-  const yaw = Math.atan2(v2.x, v2.z), pitch = -Math.atan2(v2.y, Math.hypot(v2.x, v2.z));
-  const hx = clamp(pitch * 0.4, -0.25, 0.2) + 0.14 * sadW + 0.1 * ohNo - 0.1 * cheer
-    + Math.sin(W * 12) * 0.05 * happyW * (1 - watchRestack) + talk * Math.sin(W * 7) * 0.04;
-  const hy = clamp(yaw * 0.55, -0.6, 0.6);
-  const hz = 0.14 * worried + 0.12 * sadW + wob(W * 0.6, 3) * 0.05 + Math.sin(W * 5) * 0.1 * happyW * (1 - watchRestack) + 0.12 * hello * Math.sin(W * 3);
-  head.rotation.set(spring('hx', hx, dt, 70, 10), spring('hy', hy, dt, 60, 10), spring('hz', hz, dt, 70, 10));
-
-  // eyes, lids, brows
-  scene.updateMatrixWorld();
-  const blink = blinkAmount(W);
-  for (const s of [-1, 1]) {
-    const E = eyes[s];
-    v2.copy(gaze); E.socket.worldToLocal(v2);
-    const ey = clamp(Math.atan2(v2.x, v2.z), -0.5, 0.5), ex = clamp(-Math.atan2(v2.y, Math.hypot(v2.x, v2.z)), -0.35, 0.4);
-    E.ball.rotation.set(spring('ex' + s, ex, dt, 500, 34), spring('ey' + s, ey, dt, 500, 34), 0);
-    const squint = happyW * (1 - watchRestack) * (0.75 + 0.25 * Math.abs(Math.sin(W * 8)));
-    let up = -1.0;
-    up = lerp(up, -1.35, surprise); up = lerp(up, -0.85, worried); up = lerp(up, -0.45, sadW); up = lerp(up, -1.05, squint);
-    up = lerp(up, -1.2, happyW * watchRestack);   // wide, curious eyes while watching
-    up += E.ball.rotation.x * 0.35;
-    E.upper.rotation.x = lerp(up, 1.5, blink);
-    let lo = 1.25; lo = lerp(lo, 0.25, squint); lo = lerp(lo, 0.85, sob * 0.6);
-    E.lower.rotation.x = lo;
-    brows[s].rotation.z = -s * (0.06 + 0.3 * worried + 0.5 * sadW + 0.12 * happyW);
-    brows[s].position.y = brows[s].userData.y + 0.035 * surprise + 0.035 * happyW - 0.01 * sadW;
-  }
-
-  // mouth: talk, gasp, cry, laugh
-  let curve = -0.55, open = 0, wide = 1;
-  curve = lerp(curve, 0.15, worried); curve = lerp(curve, 0.9, sadW); curve = lerp(curve, -1.2, happyW);
-  open += talk * (0.2 + 0.3 * Math.abs(Math.sin(W * 9.3)) * Math.abs(Math.sin(W * 3.1 + 1)));
-  const gasp = Math.min(1, surprise + ohNo * 0.6);
-  open = lerp(open, 0.6, gasp); wide = lerp(wide, 0.65, gasp);
-  open = lerp(open, 0.35 + 0.15 * Math.sin(W * 19), sob);
-  open = lerp(open, 0.5 + 0.28 * Math.abs(Math.sin(W * 8)), happyW * (1 - watchRestack * 0.3));
-  lipArc.visible = open < 0.18;
-  lipArc.scale.set(1 + 0.2 * happyW, Math.abs(curve) < 0.15 ? (curve < 0 ? -0.15 : 0.15) : curve, 1);
-  const w = (0.075 + 0.025 * happyW + 0.015 * sob) * wide;
-  cavity.visible = tongue.visible = open >= 0.02;
-  cavity.scale.set(w, 0.085 * open + 0.001, 0.02);
-  cavity.position.y = (curve < 0 ? -0.012 : 0.006) * Math.abs(curve);
-  tongue.scale.set(w * 0.6, 0.04 * open + 0.001, 0.021);
-  tongue.position.set(0, cavity.position.y - 0.045 * open, 0.002);
-  for (const c of cheeks) { c.position.y += 0.022 * happyW; c.scale.multiplyScalar(1 + 0.18 * happyW + 0.1 * sob); }
-
-  // arms: every pose is a target; springs make the motion overshoot and settle
-  const clapOpen = 0.5 + 0.5 * Math.sin(W * 15);
-  for (const s of [-1, 1]) {
-    const n = wob(W * 0.9, s * 3);
-    let sx = -0.35 + n * 0.05, sz = 0.28, el = -0.95 + n * 0.08;
-    const L = (wt, x, z, e) => { sx = lerp(sx, x, wt); sz = lerp(sz, z, wt); el = lerp(el, e, wt); };
-    if (s > 0) L(hello, -0.3, 2.3, -0.5 + 0.45 * Math.sin(W * 11));          // waves hi
-    L(worried * (1 - ohNo), -0.95, -0.28, -1.1);                              // hands together, asking
-    if (s > 0) L(reach, -1.15 - 0.2 * tap, 0.75, -0.15);                      // reaches for the tower
-    L(surprise, -0.8, 1.2, -0.9);                                             // startle
-    L(ohNo, -1.5, -0.3, -2.15);                                               // hands to mouth
-    if (s > 0) L(sob, -1.7 + 0.12 * Math.sin(W * 9), 0.05, -2.2);             // rubs her eye
-    else L(sob, -0.2, 0.12, -0.45);                                           // other arm limp
-    const clapW = happyW * (1 - watchRestack) * (1 - cheer);
-    L(clapW, -1.15, -0.38 + 0.5 * clapOpen, -0.9);                            // claps
-    const pointW = happyW * watchRestack * (1 - cheer);
-    if (s > 0) L(pointW, -1.2 + 0.1 * Math.sin(W * 6), 0.85, -0.25);          // points at the blocks
-    else L(pointW, -0.9, 0.45 + 0.2 * Math.sin(W * 7), -1.1);
-    L(cheer, -0.3, 2.35 + 0.15 * Math.sin(W * 12 + s), -0.35);                // "yay!"
-    const A = arms[s];
-    A.shoulder.rotation.set(spring('sx' + s, sx, dt, 90, 11), 0, s * spring('sz' + s, sz, dt, 90, 11));
-    A.elbow.rotation.x = spring('el' + s, el, dt, 110, 12);
-    A.hand.rotation.set(0.25 + 0.12 * n, 0, s * 0.1 * wob(W * 1.3, s));
-  }
-
-  // legs: happy kicks, startle kick, idle toe wiggle
-  for (const s of [-1, 1]) {
-    const k = happyW * (0.5 + 0.5 * Math.sin(W * 10 + s * 1.9)) * (1 - watchRestack * 0.5) + surprise * 0.8
-      + cheer * 0.5 * (0.5 + 0.5 * Math.sin(W * 12 + s));
-    const Lg = legs[s];
-    Lg.hip.rotation.x = spring('hip' + s, -0.05 - 0.35 * k + wob(W * 0.7, s * 5) * 0.03, dt, 120, 12);
-    Lg.knee.rotation.x = spring('knee' + s, 0.55 - 0.45 * k, dt, 120, 12);
-    Lg.foot.rotation.x = -0.7 + 0.15 * Math.sin(W * 1.3 + s * 2);
-  }
-
-  // hair and bow lag behind head motion
-  const hairX = spring('hairx', head.rotation.x, dt, 45, 5), hairZ = spring('hairz', head.rotation.z, dt, 45, 5);
-  const hairY = spring('hairy', bodyPivot.position.y, dt, 90, 6);
-  hairRoot.rotation.set((hairX - head.rotation.x) * 0.5, 0, (hairZ - head.rotation.z) * 0.5);
-  hairRoot.position.y = clamp((hairY - bodyPivot.position.y) * 0.35, -0.02, 0.02);
-
-  tears.forEach((tear, i) => {
-    const s = i ? -1 : 1, c = (((W) + i * 0.7) % 1.4 + 1.4) % 1.4 / 1.4;
-    tear.position.copy(onFace(s * lerp(0.36, 0.47, c), lerp(-0.06, -0.55, c), lerp(0.93, 0.76, c), faceParams, 0.02));
-    tear.material.opacity = emo ? Math.sin(Math.PI * c) * sob * 0.9 : within(t, 16, 22.4) ? Math.sin(Math.PI * c) * sadW * 0.9 : 0;
-    tear.scale.setScalar(0.7 + 0.5 * Math.min(1, c * 4)); tear.scale.y *= 1.35;
-  });
+  stage.update({ phase: G.phase, emo, t, dt, bubble: ui.bubble, place: practice.place() });
 
   blocks.forEach((b, i) => { poseBlock(i, t); if (t < 0) b.scale.setScalar(Math.max(0.001, smooth(-1.2, -0.2, t))); });
 
-  scene.updateMatrixWorld();
-  head.getWorldPosition(headPos);
-  hearts.forEach((h, i) => {
-    const life = (W * 0.45 + i / hearts.length) % 1;
-    h.position.set(headPos.x + Math.sin(i * 2.1) * 0.75, headPos.y + 0.2 + life * 1.3, headPos.z + 0.2);
-    h.material.opacity = Math.max(0, Math.sin(Math.PI * life) * happyW);
-    h.scale.setScalar(0.2 + 0.05 * Math.sin(W * 5 + i));
-  });
-
-  const reachIn = emo ? spring('hand', emo.comfort, dt, 30, 9) : 0;
-  parentHand.visible = reachIn > 0.02;
-  if (parentHand.visible) {
-    if (emo.hand === 'wipe') handGoal.set(1.15 + Math.sin(W * 3.2) * 0.18, 0.58, 0.5);                       // wipes the spill
-    else handGoal.set(headPos.x + 0.42, headPos.y - 0.42 + Math.abs(Math.sin(W * 3)) * 0.04, headPos.z + 0.22);   // gentle pat on the shoulder
-    parentHand.position.lerpVectors(handAway, handGoal, clamp(reachIn));
-  }
-
-  // speech bubble follows the head
-  tmp.set(headPos.x - 0.6, headPos.y + 0.55, headPos.z).project(camera);
-  const bw = ui.bubble.offsetWidth, bh = ui.bubble.offsetHeight;
-  const viewport = renderer.domElement.getBoundingClientRect();
-  ui.bubble.style.left = viewport.left + clamp((tmp.x + 1) / 2 * viewport.width, bw * 0.85 + 16, viewport.width - bw * 0.15 - 16) + 'px';
-  ui.bubble.style.top = viewport.top + clamp((1 - tmp.y) / 2 * viewport.height, bh + 90, viewport.height) + 'px';
+  // speech bubble follows the baby's head
+  const bw = ui.bubble.offsetWidth, bh = ui.bubble.offsetHeight, R = stage.rect, headAt = stage.baby.head;
+  ui.bubble.style.left = clamp(R.x + (headAt.x - 0.02) * R.s, bw * 0.85 + 16, innerWidth - bw * 0.15 - 16) + 'px';
+  ui.bubble.style.top = clamp(R.y + headAt.y * R.s - 6, bh + 78, innerHeight) + 'px';
 
   practice.update(t, W);
+  if (G.phase === 'create' && document.activeElement !== wrName) { const saved = localStorage.getItem('baby-sim-name') ? practice.getName() : ''; if (wrName.value !== saved) wrName.value = saved; }
+  if (G.phase === 'create') { const say = lookSay(live); show(ui.bubble, !!say); if (ui.bubble.textContent !== say) ui.bubble.textContent = say; }
 }
 
 const practice = createPractice({ G, ui, show, run, THREE, scene, mesh, mat, blocks, baby, rug, wall, key, clock: { renderCreator: () => renderCreator(live), createAt: CREATE_AT, titleAt: -INTRO, now: () => W } });
@@ -1529,19 +1421,13 @@ const practice = createPractice({ G, ui, show, run, THREE, scene, mesh, mat, blo
 let last = performance.now();
 addEventListener('keydown', e => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-  if (G.phase === 'create' && live.tab !== 'skin') {
+  if (G.phase === 'create') {
     if (e.key === 'ArrowLeft') step(-1);
     if (e.key === 'ArrowRight') step(1);
   }
 });
 
-function resize() {
-  const {width,height} = renderer.domElement.getBoundingClientRect();
-  renderer.setSize(Math.max(1,width), Math.max(1,height), false);
-  camera.aspect = width / Math.max(1,height);
-  camera.fov = camera.aspect < 1 ? 58 : 35;
-  camera.updateProjectionMatrix();
-}
+function resize() { renderer.setSize(innerWidth, innerHeight, false); }
 addEventListener('resize', resize);
 new ResizeObserver(resize).observe(renderer.domElement); resize();
 
@@ -1549,12 +1435,33 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   W += dt; stepPlan(dt);
   update(s, W, dt);
+  stage.aim(camera, innerWidth, innerHeight);
   renderer.render(scene, camera);
-  if (!loaded) { loaded = true; document.getElementById('loading').hidden = true; }
+  if (!loaded && stage.baby.ready) { loaded = true; document.getElementById('loading').hidden = true; }
   requestAnimationFrame(frame);
 }
 let loaded = false;
 requestAnimationFrame(frame);
+</script>
+<script>
+// Switch to the newest version by itself, but only from the home page or the scene list, so no practice is interrupted.
+(() => {
+  const versionOf = html => (html.match(/practice\.js\?v=(\d+)/) || [])[1];
+  const mine = versionOf([...document.scripts].map(x => x.textContent).filter(t => t.includes('createPractice')).join(''));
+  let newest = mine, checkedAt = 0;
+  const swap = () => {
+    if (Number(newest) > Number(mine) && ['title', 'welcome', 'library'].includes(document.body.dataset.phase) && new URLSearchParams(location.search).get('r') !== newest) location.replace(location.pathname + '?r=' + newest);
+  };
+  const check = async () => {
+    if (Date.now() - checkedAt < 60000) return;
+    checkedAt = Date.now();
+    try { newest = versionOf(await (await fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })).text()) || mine; } catch {}
+    swap();
+  };
+  check();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  new MutationObserver(() => { swap(); check(); }).observe(document.body, { attributes: true, attributeFilter: ['data-phase'] });
+})();
 </script>
 </body>
 </html>

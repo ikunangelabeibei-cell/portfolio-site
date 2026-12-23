@@ -5,9 +5,12 @@
 // 3) A similar practice case: the parent picks a response, explains why, and gets feedback
 //    on whether the reasoning used what they just learned.
 import { STAGES, STYLES, LENSES, getLens } from './parenting-model.js';
-import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js';
+import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798006260';
 import { getTheory, formatReference, THEORY_IDS } from './theory-library.js';
 import { theoryTag, cite } from './evidence.js';
+import { pron, follow } from './pronoun.js';
+import { bullets, typesButton, typesPanel, lead, basis, honestNote } from './analysis-parts.js?v=1798006260';
+import { knownPlace } from './places.js';
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DRAFT_KEY = 'baby-sim-custom-draft';
@@ -36,18 +39,22 @@ const STEPS = [
     { id:'parentDid', label:'What you said or did', placeholder:'e.g. I said, “Get up right now! Everyone is looking at you.”' },
     { id:'question', label:'What do you most want to know? (optional)', placeholder:'e.g. What could I say so she calms down?', set:true, chips:['What should I say in that exact moment?','How do I hold the limit without a meltdown?','How do I stay calm when I feel like this?','How do I repair things afterwards?'] }] },
 ];
+follow(PRESETS, STEPS);
 const STEP_REQUIRED = { 1:['what'], 2:['parentDid'] };
 // Retry once on a timeout or a temporary Gemini 5xx ("high demand"); both usually clear within seconds.
 const withRetry = async fn => { try { return await fn({ timeoutMs: 45000 }); } catch (e) { if (!e?.timeout && !(e?.status >= 500)) throw e; if (!e?.timeout) await new Promise(r => setTimeout(r, 2500)); return fn({ timeoutMs: 50000 }); } };
 const shuffle = () => { const r = [0,1,2,3,4]; for (let i = 4; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 
 // now(): the scene clock; onPick(level): optional custom reaction animation (defaults to timeline jumps).
-export function createCustomMode({ G, run, getStage, setStage, getName, setName, addJournal, rerender, now = () => performance.now() / 1000, onPick = null }) {
+export function createCustomMode({ G, run, getStage, setStage, getName, setName, addJournal, rerender, now = () => performance.now() / 1000, onPick = null, talk = null }) {
   let intake = {};
   try { intake = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || '{}') || {}; } catch { intake = {}; }
   // presetStage is set while the fields still hold an untouched example, so changing age swaps the example.
   let presetStage = null;
   const loadPreset = () => { intake = { ...PRESETS[getStage()] }; presetStage = getStage(); saveDraft(); };
+  // Still this age's example word for word (whichever pronoun it was filled in with)
+  const same = v => String(v || '');
+  const untouched = () => { const p = PRESETS[getStage()]; return Object.keys({ ...p, ...intake }).every(k => same(p[k]) === same(intake[k])); };
   const isEmpty = () => !Object.values(intake).some(v => String(v || '').trim());
   let errors = {};
   let step = 0;
@@ -74,7 +81,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
 
   const focusFirst = () => setTimeout(() => document.querySelector('#practice textarea[data-field]')?.focus(), 0);
   // Questions picked or typed without "?" get one, rather than an error.
-  const tidyQuestion = () => { const q = String(intake.question || '').trim(); if (q && !/[?？]$/.test(q)) { intake.question = `${q.replace(/[.!,]+$/, '')}?`; saveDraft(); } };
+  const tidyQuestion = () => { const q = String(intake.question || '').trim(); if (q && !/[?]$/.test(q)) { intake.question = `${q.replace(/[.!,]+$/, '')}?`; saveDraft(); } };
   function friendly(error) {
     if (error instanceof ConfigMissingError || error?.name === 'ConfigMissingError') return 'The AI connection isn’t set up yet. Add your Gemini key to gemini-config.js, or set geminiProxyUrl in app-config.js (see worker/README.md).';
     return error?.message || 'Something went wrong while contacting the AI. Please try again.';
@@ -111,14 +118,15 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     const last = step === STEPS.length - 1;
     return `<div class="eyebrow">Step ${step + 1} of ${STEPS.length} · ${escapeHTML(S.w)}</div>${progress}
       <h2>${escapeHTML(named(S.title))}</h2>${S.hint ? `<p class="field-hint step-hint">${escapeHTML(named(S.hint))}</p>` : ''}
+      ${step >= 1 ? honestNote('describe what really happened') : ''}
       ${preset}${identity}${S.fields.map(fieldHTML).join('')}
       ${step === 1 ? `<div id="nudgeBox">${nudgeHTML()}</div>` : ''}
-      ${S.tag ? theoryTag(S.tag[0], S.tag[1]) : ''}
+      ${S.tag ? basis(theoryTag(S.tag[0], S.tag[1])) : ''}
       <div class="step-nav">${step ? btn('← Back','c-back') : btn('Cancel','library')}${btn(last ? 'Analyze my response →' : 'Next →', last ? 'c-submit' : 'c-next', 'next-btn')}</div>${step === 0 ? FOOTER : ''}`;
   }
   const LOADING = {
     'custom-loading': ['Analyzing your response…', `Checking your response against ${THEORY_IDS.length} verified research sources, assessing its likely effect on development, and drafting better alternatives. This takes about 10–20 seconds.`],
-    'custom-practice-loading': ['Preparing a practice case…', 'A situation similar to yours but not the same: practicing in a new context is how a skill transfers.'],
+    'custom-practice-loading': ['Writing a practice question…', 'The same place you described, with a similar but new event. Practicing in a new situation is how a skill sticks.'],
     'custom-feedback-loading': ['Reviewing your answer…', 'Your chosen response and your reasoning are assessed separately, to see whether you applied the principles you just learned.'],
   };
   function loadingHTML() {
@@ -128,43 +136,41 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
   // Practice, step 1: a similar case and five responses (keys A–E also work).
   function practiceHTML() {
     const pr = practice;
-    return `<div class="eyebrow">Practice · Step 1 of 2</div><h2>A new situation: try what you learned</h2>
-      <p class="field-hint step-hint">Read the situation and pick the response you think works best. Next, you’ll explain why.</p>
-      <p class="scene-summary">${escapeHTML(pr.situation)}</p>
-      <blockquote class="custom-line"><small>${escapeHTML(name())} ${stage() === 'infant' ? 'signals' : 'says'}</small>${escapeHTML(pr.childLine)}</blockquote>
+    return `<div class="eyebrow">Practice question · Step 1 of 2</div><h2>A new moment: try what you learned</h2>
+      <p class="field-hint step-hint">Pick the response you think is best. Next, you’ll say why.</p>
       ${order.map((i, pos) => `<button class="opt dialogue-choice" data-cchoice="${i}"><b>${String.fromCharCode(65 + pos)}</b><span>${escapeHTML(pr.options[i].text)}</span></button>`).join('')}
-      ${theoryTag('Practicing in a new situation with immediate feedback builds parenting self-efficacy: the belief that you can do it again next time.', ['bandura'])}`;
+      ${basis(theoryTag('Practicing in a new situation with immediate feedback builds parenting self-efficacy: the belief that you can do it again next time.', ['bandura']))}`;
   }
   // Practice, step 2: say why.
   function whyHTML() {
     return `<div class="eyebrow">Practice · Step 2 of 2</div><h2>Why did you choose this?</h2>
       <p class="field-hint step-hint">Explain in a sentence or two. Think about what you just learned: what does ${escapeHTML(name())} need, and how does this response help?</p>
       <div class="confirm-line"><div class="confirm-head"><small>Your chosen response</small>${btn('Choose again','c-repick','text-button')}</div><p>${escapeHTML(practicePick.text)}</p></div>
-      <label for="cReason" class="field-label">My reasoning</label><textarea id="cReason" rows="4" maxlength="500" placeholder="e.g. Naming her feeling first helps her hear the limit.">${escapeHTML(reason)}</textarea>
+      <label for="cReason" class="field-label">My reasoning</label><textarea id="cReason" rows="4" maxlength="500" placeholder="For example: naming the feeling first makes it easier to hear the limit.">${escapeHTML(reason)}</textarea>
       <div class="step-nav">${btn('← Back','c-repick')}${btn('Submit for feedback →','c-submit-why','next-btn')}</div>
-      ${theoryTag('Putting your reasoning into words helps internalize a new practice as your own principle, so you can apply it in new situations.', ['vygotsky'])}`;
+      ${basis(theoryTag('Putting your reasoning into words helps you make a new practice your own, so you can use it in new situations.', ['vygotsky']))}`;
   }
   // Practice result: feedback on the choice and on the reasoning.
   function feedbackHTML() {
     const f = feedback, style = STYLES[practicePick.level - 1], best = practice.options.find(o => o.level === 1);
     const applied = { yes: ['Applied what you learned', 'good'], partly: ['Partly applied', 'mixed'], no: ['Worth another look', 'bad'] }[f.applied];
     return `<div class="eyebrow">Practice · Feedback</div><h2>Your answer</h2>
-      <section class="result-block"><h3>Your chosen response <small class="h-note">MAPS level</small></h3><div class="type-row"><span class="stylepill" style="background:${style.color}">${escapeHTML(style.name)}</span></div><p>${escapeHTML(practicePick.text)}</p><p>${escapeHTML(f.choiceFeedback)}</p>
+      <section class="result-block"><h3>🏷️ The response you chose ${typesButton()}</h3>${typesPanel(style.id)}<div class="type-row"><span class="stylepill" style="--pill:${style.color}">${escapeHTML(style.name)}</span></div><p>${escapeHTML(practicePick.text)}</p>${bullets(escapeHTML(f.choiceFeedback))}
         ${practicePick.level !== 1 && best ? `<p class="better-pick"><b>The strongest option was:</b> ${escapeHTML(best.text)}</p>` : ''}</section>
-      <section class="result-block"><h3>Your reasoning</h3><p class="reason-quote">“${escapeHTML(reason || '(no reason given)')}”</p><p><span class="applied ${applied[1]}">${applied[0]}</span></p><p>${escapeHTML(f.reasonFeedback)}</p>${citeInline(f.theoryId)}</section>
-      <section class="result-block tip-block"><h3>Remember this</h3><p>${escapeHTML(f.tip)}</p></section>
-      <div class="analysis-actions">${btn('Another practice case →','c-practice','next-btn')}${btn('Back to the analysis','c-back-analysis')}${btn('New situation','c-new','text-button')}</div>`;
+      <section class="result-block"><h3>✍️ Your reasoning</h3><p class="reason-quote">“${escapeHTML(reason || '(no reason given)')}”</p><p><span class="applied ${applied[1]}">${applied[0]}</span></p>${bullets(escapeHTML(f.reasonFeedback))}${citeInline(f.theoryId)}</section>
+      <section class="result-block tip-block"><h3>📌 Remember this</h3><p>${escapeHTML(f.tip)}</p></section>
+      <div class="analysis-actions">${btn('Another question →','c-practice','next-btn')}${btn('Back to the analysis','c-back-analysis')}${btn('New situation','c-new','retry')}${btn('Exit to all scenes','library','retry')}</div>`;
   }
   // Inline evidence: the research that backs a point sits right under it, with the finding and a link.
   function citeInline(id) {
     const t = id && getTheory(id);
     if (!t) return '';
-    const shortAuthor = cite(id).replace(/, [^,]+$/, ''); // "Ryan & Deci", "Gottman et al." from the theory library
-    const finding = t.quote ? `“${escapeHTML(t.quote)}”` : escapeHTML(t.keyIdea);
-    return `<span class="cite-inline"><span class="cite-who">📚 ${escapeHTML(shortAuthor)} (${escapeHTML(t.year)})</span><span class="cite-finding">${finding}${t.quote && t.quoteSource ? ` <small>(${escapeHTML(t.quoteSource)})</small>` : t.quote ? '' : ' <small>(paraphrased)</small>'}</span><a href="${escapeHTML(t.url)}" target="_blank" rel="noopener" aria-label="Source: ${escapeHTML(t.author)} ${escapeHTML(t.year)}">${escapeHTML(t.publication || t.title)} ↗</a></span>`;
+    const shortAuthor = cite(id).replace(/, [^,]+$/, '');
+    const finding = t.quote
+      ? `“${escapeHTML(t.quote)}”${t.quoteSource ? ` <small>(${escapeHTML(t.quoteSource)})</small>` : ''}`
+      : `${escapeHTML(t.keyIdea)} <small>(paraphrased)</small>`;
+    return `<details class="cite-inline"><summary class="cite-who">📚 Source: ${escapeHTML(shortAuthor)} (${escapeHTML(t.year)})</summary><span class="cite-finding">${finding}</span><a href="${escapeHTML(t.url)}" target="_blank" rel="noopener" aria-label="Source: ${escapeHTML(t.author)} ${escapeHTML(t.year)}">${escapeHTML(t.publication || t.title)} ↗</a></details>`;
   }
-  // Every block says what it refers to and why it is worth reading.
-  const guide = (refers, why) => `<p class="block-guide"><span><b>Refers to</b> ${refers}</span><span><b>Why it matters</b> ${why}</span></p>`;
   function analysisHTML() {
     const a = analysis;
     const style = STYLES[a.level - 1];
@@ -176,31 +182,27 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     const cited = [...new Set([...points, ...better].map(x => x.theoryId).concat(a.answer ? a.answerTheoryId : null).filter(id => id && getTheory(id)))];
     const rows = (a.factors || []).map(f => ({ f, factor: factorOf(f.id), d: DIRECTION[f.direction] || DIRECTION.mixed })).filter(r => r.factor);
     const table = `<table class="glance-table"><thead><tr><th scope="col">Area</th><th scope="col">Effect</th><th scope="col">What your response did</th></tr></thead><tbody>
-      <tr class="overall"><th scope="row">Overall pattern</th><td><span class="stylepill" style="background:${style.color}">${escapeHTML(style.name)}</span></td><td>${escapeHTML(a.verdict)}</td></tr>
+      <tr class="overall"><th scope="row">Overall type</th><td><span class="stylepill" style="--pill:${style.color}">${escapeHTML(style.name)}</span></td><td>${escapeHTML(a.verdict)}</td></tr>
       ${rows.map(({ f, factor, d }) => `<tr class="${f.direction}"><th scope="row">${escapeHTML(factor.name)}<small>${escapeHTML(factor.domain)}</small></th><td><span class="effect ${f.direction}">${d.arrow} ${d.label}</span></td><td>${escapeHTML(f.note || factor.focus)}</td></tr>`).join('')}</tbody></table>`;
     const point = pt => {
       const factor = factorOf(pt.factorId);
       const row = factor ? rows.find(r => r.f.id === pt.factorId) : null;
-      const refers = `${pt.quote ? `your words <q>${escapeHTML(pt.quote)}</q>` : 'your response as a whole'}${factor ? ` · table row <b class="row-tag ${row?.f.direction || ''}">${escapeHTML(factor.name)}</b>` : ''}`;
-      const lower = t => String(t || '').replace(/^./, c => c.toLowerCase()).replace(/\.$/, '');
-      const why = factor ? `it explains why ${escapeHTML(factor.name)} is “${escapeHTML((row ? (DIRECTION[row.f.direction] || DIRECTION.mixed).label : DIRECTION.mixed.label).toLowerCase())}”. This area is about ${escapeHTML(lower(factor.focus))}.` : `it shows how ${n} is likely to take these words in this moment.`;
-      return `<div class="evidence-point">${guide(refers, why)}<p>${escapeHTML(pt.text)}</p>${citeInline(pt.theoryId)}</div>`;
+      return `<div class="evidence-point"><p class="plain-guide your-words">${pt.quote ? `You said: <b>“${escapeHTML(pt.quote)}”</b>` : '<b>Your response as a whole</b>'}${factor ? `<span class="row-tag ${row?.f.direction || ''}">${row ? (DIRECTION[row.f.direction] || DIRECTION.mixed).arrow + ' ' : ''}${escapeHTML(factor.name)}</span>` : ''}</p>${bullets(escapeHTML(pt.text))}${citeInline(pt.theoryId)}</div>`;
     };
-    return `<div class="analysis-heading"><div class="eyebrow">Results · Evidence-based analysis</div><h2>How your response landed</h2><p class="field-hint step-hint">Start with the table, then read the better alternatives. Finish with a practice case to consolidate.</p>
-      ${theoryTag(`Framework: the five MAPS response levels × ${escapeHTML(lens().title)}. Every conclusion is cited below it, and quotations are checked word for word against the source.`, ['maps', 'erikson'])}</div>
+    return `<div class="analysis-heading"><div class="eyebrow">Results · Your response</div><h2>How did your response land?</h2>${lead([['📊', `<b>What it does</b> for ${n}`], ['💬', '<b>Better ways</b> to say it'], ['✏️', '<b>One practice question</b> to make it stick']])}</div>
       ${a.safety !== 'none' || a.level === 5 ? SUPPORT + (a.safetyNote ? `<p class="scene-context">${escapeHTML(a.safetyNote)}</p>` : '') : ''}
       <div class="fb-row fb-child"><div class="ava">🧸</div><div><span class="who">${n} ${stage() === 'infant' ? 'signals' : 'says'}</span><div class="line">${escapeHTML(a.childLine)}</div></div></div>
       <div class="fb-row fb-you"><div class="ava">You</div><div><span class="who">Your response</span><div class="line">${escapeHTML(choice.text)}</div></div></div>
-      <section class="evidence-block glance"><h3>1 · At a glance <small class="h-note">Developmental indicators</small></h3>${guide(`how your response affected the areas that matter most at this age (${escapeHTML(L.title)})`, 'it shows in one look what went well and what to work on.')}${table}</section>
-      <section class="evidence-block"><h3>2 · What ${n} might be ${stage() === 'infant' ? 'experiencing' : 'thinking'}</h3><p class="perspective">“${escapeHTML(a.perspective)}”</p><p class="practice-note">Imagined, not a prediction.</p></section>
-      <section class="evidence-block"><h3>3 · Your words, line by line</h3>${points.map(point).join('')}</section>
-      <section class="evidence-block better-way"><h3>4 · ${a.level === 1 ? 'A strong response. To build on it' : 'Better ways to respond'} <small class="h-note">Research-backed</small></h3><p class="field-hint">The same moment, answered differently. Each one explains why it works.</p>
-        ${better.map((b, i) => `<div class="better-item"><span class="better-no">${i === 0 ? 'Recommended' : `Option ${i + 1}`}</span><blockquote>${escapeHTML(b.text)}</blockquote>${b.why ? `<p><b>Why it works:</b> ${escapeHTML(b.why)}</p>` : ''}${citeInline(b.theoryId)}</div>`).join('')}</section>
-      ${a.answer ? `<section class="evidence-block answer-box"><h3>5 · Your question, answered</h3><p class="answer-q">${escapeHTML(intake.question)}</p><p>${escapeHTML(a.answer)}</p>${citeInline(a.answerTheoryId)}</section>` : ''}
-      <section class="practice-cta"><h3>Now put it into practice</h3><p>You’ll get a new situation similar to yours. Choose a response, then explain why.</p>${btn('Start a practice case →','c-practice','next-btn')}</section>
-      <details class="factor-details references"><summary>References (${cited.length})</summary><p class="practice-note">Every citation comes from a verified library; the AI only explains how each applies to your situation. Quotations were checked word for word against the source.</p><ol>${cited.map(id => { const t = getTheory(id); return `<li>${escapeHTML(formatReference(t))} <a href="${escapeHTML(t.url)}" target="_blank" rel="noopener">Link</a></li>`; }).join('')}</ol></details>
+      <section class="evidence-block glance"><h3>📊 At a glance ${typesButton()}</h3>${typesPanel(style.id)}<p class="plain-guide">What did these words do for ${n}? <b>↑</b> means it helped. <b>↓</b> means something to work on.</p>${table}</section>
+      <section class="evidence-block"><h3>💭 What ${n} might be ${stage() === 'infant' ? 'feeling' : 'thinking'}</h3><p class="perspective">“${escapeHTML(String(a.perspective).replace(/^[“「"]+|[”」"]+$/g, ""))}”</p><p class="practice-note">Imagined, not a prediction.</p></section>
+      <section class="evidence-block"><h3>🔍 Your words, line by line</h3>${points.map(point).join('')}</section>
+      <section class="evidence-block better-way"><h3>💬 ${a.level === 1 ? 'A strong response. You could also say' : 'Better ways to say it'} <small class="h-note">Research-based</small></h3><p class="field-hint">The same moment, answered differently. Each one says why it works.</p>
+        ${better.map((b, i) => `<div class="better-item"><span class="better-no">${i === 0 ? 'Best choice' : `Option ${i + 1}`}</span><blockquote>${escapeHTML(b.text)}</blockquote>${b.why ? `<p class="why-label"><b>✅ Why it works</b></p>${bullets(escapeHTML(b.why))}` : ''}${citeInline(b.theoryId)}</div>`).join('')}</section>
+      ${a.answer ? `<section class="evidence-block answer-box"><h3>🙋 Your question, answered</h3><p class="answer-q">${escapeHTML(intake.question)}</p>${bullets(escapeHTML(a.answer))}${citeInline(a.answerTheoryId)}</section>` : ''}
+      <section class="practice-cta"><h3>✏️ Now try one yourself</h3><p>You’ll get a new moment like yours. Pick a response, then say why.</p>${btn('Try a practice question →','c-practice','next-btn')}</section>
+      <details class="factor-details references"><summary>📚 References (${cited.length})</summary>${theoryTag(`Framework: the five MAPS response levels and ${escapeHTML(lens().title)}. Every conclusion shows its source, and quotations are checked word for word against the original.`, ['maps', 'erikson'])}<p class="practice-note">Citations come from a verified library. The AI only explains how they apply to your situation.</p><ol>${cited.map(id => { const t = getTheory(id); return `<li>${escapeHTML(formatReference(t))} <a href="${escapeHTML(t.url)}" target="_blank" rel="noopener">Link</a></li>`; }).join('')}</ol></details>
       ${FOOTER}
-      <div class="analysis-actions">${btn(saved ? 'Saved to journal ✓' : 'Save to journal','c-save','retry', saved ? 'disabled' : '')}${btn('New situation','c-new','text-button')}</div>`;
+      <div class="analysis-actions">${btn(saved ? 'Saved to Memories ✓' : 'Save to Memories','c-save','retry', saved ? 'disabled' : '')}${btn('New situation','c-new','text-button')}</div>`;
   }
   function errorHTML() {
     return `<div class="eyebrow">Something went wrong</div><h2>That didn’t work. Please try again</h2><p class="field-error" role="alert">${escapeHTML(message)}</p><div class="custom-actions">${retryAction ? btn('Try again','c-again','next-btn') : ''}${btn('Edit details','c-edit')}${btn('Back to scenes','library','text-button')}</div>`;
@@ -238,6 +240,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     runAI('custom-practice-loading', opts => makePractice(intake, analysis, ctx(), pastPractice, opts), result => {
       practice = result; pastPractice.push(result.situation); order = shuffle();
       G.chosen = null; run(['jump', 11.6]);
+      talk?.('custom-choose', [...practice.beats, { mood: practice.childMood, who: `${name()}${stage() === 'infant' ? ' signals' : ''}`, text: practice.childLine }]);
       go('custom-choose');
     });
   }
@@ -267,9 +270,29 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
   }
 
   return {
-    start() { errors = {}; step = 0; if (isEmpty()) loadPreset(); go('custom-intake'); },
+    start() { errors = {}; step = 0; if (isEmpty() || untouched()) loadPreset(); go('custom-intake'); },
     isCustom: phase => String(phase).startsWith('custom-'),
     childLine: () => (G.phase === 'custom-choose' ? practice?.childLine : analysis?.childLine) || '',
+    // The background follows the place the parent wrote; if that names no known place, the practice case or the story itself may.
+    place() {
+      const drill = ['custom-choose', 'custom-why', 'custom-feedback-loading', 'custom-feedback'].includes(G.phase) ? practice?.setting : '';
+      const where = knownPlace(intake.where);
+      const texts = ['room', 'living'].includes(where) ? [drill, intake.where] : [intake.where, drill, intake.what];
+      return String(texts.find(knownPlace) || '');
+    },
+    recap: () => ['custom-choose', 'custom-why'].includes(G.phase) && practice ? { title: practice.setting, text: practice.summary, line: practice.childLine, who: name() } : null,
+    stop() { token++; },
+    // One step back; false means leave this mode.
+    back() {
+      token++; errors = {};
+      const p = G.phase;
+      if (p === 'custom-intake') { if (!step) return false; step--; rerender(); return true; }
+      if (['custom-feedback', 'custom-feedback-loading'].includes(p) && practicePick) go('custom-why');
+      else if (p === 'custom-why') go('custom-choose');
+      else if (['custom-choose', 'custom-practice-loading'].includes(p) && analysis) go('custom-analysis');
+      else { step = STEPS.length - 1; go('custom-intake'); }
+      return true;
+    },
     setting: () => (G.phase === 'custom-choose' ? practice?.setting : analysis?.setting) || 'Your own situation',
     html() {
       switch (G.phase) {

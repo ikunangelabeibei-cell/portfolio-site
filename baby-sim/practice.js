@@ -1,7 +1,10 @@
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { STAGES, STYLES, LENSES, SCENARIOS, SOURCES, getLens, getVariant, checkpointDirection, imaginedPerspective, responseExplanation, repairSuggestion } from './parenting-model.js';
-import { SCENE_INFO, STAGE_INFO } from './scene-content.js';
+import { SCENE_INFO, STAGE_INFO, openingMoods, opener, ON_SCREEN } from './scene-content.js?v=1798006260';
 export { STAGES, SCENARIOS } from './parenting-model.js';
-import { createCustomMode } from './custom-ui.js';
+import { createCustomMode } from './custom-ui.js?v=1798006260';
+import { LEVEL_SHORT, bullets, typesButton, typesPanel, toggleTypes, lead, basis, honestNote } from './analysis-parts.js?v=1798006260';
+import { judgeOwnWords, makeNextRound } from './custom-scenario.js?v=1798006260';
 import { theoryTag, FRAMEWORKS } from './evidence.js';
 import { THEORY_IDS } from './theory-library.js';
 
@@ -11,6 +14,7 @@ const KEY = 'baby-sim-journal-v3';
 const SEEN_KEY = 'baby-sim-onboarded-v1';
 const TIPS_KEY = 'baby-sim-tips-done-v1';
 const RECOMMENDED = { stage:'toddler', id:'milk' };
+const SCENE_EMOJI = { tower: '🧱', milk: '🥛', bed: '🌙', share: '🧸', store: '🛒' };
 // Age stages offered for now; the model and content still cover all five.
 const AGES = ['infant', 'toddler'];
 // How the child's mood moves after each response level; it carries through the scene and shows as hearts.
@@ -20,13 +24,6 @@ const moodWord = value => MOODS.find(([max]) => value < max)[1];
 const hearts = value => Math.max(0, Math.min(5, Math.round(value / 20)));
 const TIPS = []; // No pop-up tips: each screen now says what to do in one line.
 // One plain sentence per response type, shown on the result screen.
-const LEVEL_SHORT = {
-  level1: 'Warmly acknowledges the feeling, explains the limit, and offers a next step. This is the strongest pattern.',
-  level2: 'Kind in tone, but with less explanation or guidance.',
-  level3: 'A limit that was already set gives way under the child’s distress.',
-  level4: 'Uses blame, shouting, or pressure to get compliance.',
-  level5: 'Threatens physical punishment, which carries a risk of harm. Safety comes first.',
-};
 const DIR_WORD = { supported: ['↑', 'Supported', 'good'], mixed: ['→', 'Mixed', 'mixed'], strained: ['↓', 'Strained', 'bad'], safety: ['⚠', 'Safety concern', 'bad'] };
 // Every in-scene screen starts with the same header: which step, what it is, what to do.
 const stepHead = (n, title, hint, extra = '') => `<div class="step-head"><span class="step-no">Step ${n} of 4${extra}</span><h2>${title}</h2>${hint ? `<p class="step-hint">${hint}</p>` : ''}</div>`;
@@ -93,30 +90,43 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   panel.id = 'practice';
   panel.setAttribute('aria-label', 'Baby Sim');
   document.getElementById('ui').append(panel);
-  // Heads-up display and narration caption sit over the 3D scene.
+  // The heads-up display sits over the scene.
   const hud = document.createElement('div');
   hud.id = 'hud';
-  const caption = document.createElement('div');
-  caption.id = 'sceneCaption'; caption.setAttribute('aria-hidden', 'true');
-  document.getElementById('ui').append(hud, caption);
+  // Game-style dialogue layer: the parent's own bubble, a floating reaction burst, and a thought cloud over the child.
+  const youBubble = document.createElement('div'); youBubble.id = 'youBubble'; youBubble.className = 'say-bubble you';
+  const burst = document.createElement('div'); burst.id = 'burst'; burst.setAttribute('aria-hidden', 'true');
+  // The opening is told one line at a time; afterwards a short recap stays in the top-left corner.
+  const talkBox = document.createElement('section'); talkBox.id = 'talk'; talkBox.hidden = true; talkBox.setAttribute('aria-label', 'Story');
+  const recapBox = document.createElement('aside'); recapBox.id = 'recap'; recapBox.hidden = true; recapBox.setAttribute('aria-label', 'What just happened');
+  let talk = null;
+  const talks = {};   // the lines of each round, so Back can show them again
+  const startTalk = (phase, lines) => { talk = { phase, lines, i: 0 }; talks[custom.isCustom(phase) ? 'custom' : round] = lines; };
+  const reopenTalk = (phase, key) => { if (!talks[key]) return false; talk = { phase, lines: talks[key], i: talks[key].length - 1 }; G.phase = phase; G.chosen = null; render(); return true; };
+  const talking = () => !!talk && talk.phase === G.phase;
+  document.getElementById('ui').append(hud, youBubble, burst, talkBox, recapBox);
+  let burstShownFor = -1;
   const header = document.createElement('header');
   header.id = 'appHeader';
-  header.innerHTML = `<a class="brand" href="#" aria-label="Baby Sim home"><i aria-hidden="true"></i><span>Baby Sim</span></a><nav class="header-actions">
-    <button data-nav="library" id="libraryBtn" class="icon-btn" aria-label="All scenes" title="All scenes">${ICON.grid}</button>
-    <button data-nav="journal" class="icon-btn" aria-label="Journal" title="Journal">${ICON.book}</button>
-    <button data-nav="help" class="icon-btn" aria-label="How it works" title="How it works">${ICON.help}</button>
-    <button data-nav="sound" class="icon-btn" aria-label="Turn sound on" title="Sound">${ICON.soundOff}</button>
-    <a class="icon-btn lang-btn" href="../baby-sim-zh/" lang="zh-CN" aria-label="中文版" title="中文版">中</a></nav>`;
+  header.innerHTML = `<a class="brand" href="#" aria-label="Baby Sim home"><i aria-hidden="true"></i><span>Baby Sim</span></a><nav class="page-nav" aria-label="Back and exit" hidden><button data-nav="back">← Back</button><button data-nav="exit">Exit</button></nav><nav class="header-actions">
+    <button data-nav="library" id="libraryBtn" class="icon-btn" hidden aria-label="All scenes">${ICON.grid}</button>
+    <button data-nav="sound" class="icon-btn" hidden aria-label="Turn sound on">${ICON.soundOff}</button>
+    <button data-nav="journal" class="memory-btn" aria-label="Memories: everything you have practiced">${ICON.book}<span>Memories</span></button></nav>`;
   document.body.append(header);
   const nav = header.querySelector('#libraryBtn');
   const soundBtn = header.querySelector('[data-nav="sound"]');
   const sound = createSound();
+  let soundOn = false;
 
   let stage = 'toddler';
-  let name = 'Mia';
+  let name = store.get('baby-sim-name', 'Mia') || 'Mia';
+  const saveName = value => { const v = String(value || '').trim().slice(0, 24); name = v || 'Mia'; if (v) store.set('baby-sim-name', v); else try { localStorage.removeItem('baby-sim-name'); } catch {} };
   let selected = SCENARIOS.find(s => s.id === RECOMMENDED.id);
   let round = 0;
-  let turnLimit = 3;
+  const ROUNDS = 2;
+  let turnLimit = ROUNDS;
+  let story = [];        // rounds after the first, written to follow the parent's answers
+  let upcoming = null;   // the next one, prepared while the parent reads
   let history = [];
   let order = shuffle();
   let journal = [];
@@ -127,15 +137,16 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   let replyAt = -10;
   let introAt = 0;
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('baby-sim-journal-v2') || '[]');
+    const saved = JSON.parse(localStorage.getItem(KEY) || '[]');
     if (Array.isArray(saved)) journal = saved.filter(entry => entry && typeof entry.name === 'string' && Array.isArray(entry.turns) && entry.turns.every(t => t && typeof t.text === 'string')).slice(-30);
   } catch {}
 
   const custom = createCustomMode({ G, run,
     getStage: () => stage, setStage: value => { stage = value; if (!selected.variants[stage]) selected = SCENARIOS.find(s => s.variants[stage]); },
-    getName: () => name, setName: value => { name = value; },
+    getName: () => name, setName: saveName,
     addJournal: entry => { journal.push(entry); journal = journal.slice(-30); save(); },
-    rerender: () => render(), now: () => clock.now(), onPick: level => { sound.cue(`level${level}`); run(['jump', 11.6]); } });
+    rerender: () => render(), now: () => clock.now(), onPick: level => { sound.cue(`level${level}`); run(['jump', 11.6]); },
+    talk: (phase, lines) => startTalk(phase, lines) });
   const customEntry = '<button class="custom-entry" data-action="custom-start"><span aria-hidden="true">✍️</span><span><b>Your own situation</b><small>Describe a real moment you found hard and get research-based feedback</small></span><span class="scene-arrow" aria-hidden="true">›</span></button>';
   const button = (text, action, css = 'opt') => `<button class="${css}" data-action="${action}">${text}</button>`;
   const named = text => String(text).replaceAll('Mia', name);
@@ -147,10 +158,17 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   const variant = () => getVariant(selected, stage, name);
   const extraTurns = () => (info()?.extraTurns || []).map(t => ({ ...t, speech: named(t.speech), choices: t.choices.map(named) }));
   const turns = () => turnLimit > 3 ? [...variant().turns, ...extraTurns()] : variant().turns;
-  const moment = () => turns()[round];
+  // Round one is ready-made; later rounds come from the story so far.
+  const turnAt = i => {
+    const base = turns()[i];
+    if (story[i]) return { ...base, ...story[i] };
+    const o = i === 0 && opener(selected.id, stage);
+    return o ? { ...base, choices: o.choices.map(named), replies: o.replies.map(named) } : base;
+  };
+  const moment = () => turnAt(round);
   const active = () => history[round];
   const activeStyle = () => STYLES.find(style => style.id === active()?.approach);
-  const replyFor = (turn, styleId) => { const k = STYLES.findIndex(s => s.id === styleId); if (k < 0) return null; const extra = turn >= 3; const t = extra ? info()?.extraTurns?.[turn - 3] : info()?.replies?.[turn]; const line = extra ? t?.replies?.[k] : t?.[k]; return line ? named(line) : null; };
+  const replyFor = (turn, styleId) => { const k = STYLES.findIndex(s => s.id === styleId); if (k < 0) return null; const own = turnAt(turn)?.replies?.[k]; if (own) return own; const extra = turn >= 3; const t = extra ? info()?.extraTurns?.[turn - 3] : info()?.replies?.[turn]; const line = extra ? t?.replies?.[k] : t?.[k]; return line ? named(line) : null; };
   const startMood = () => stage === 'infant' && ['bed','store'].includes(selected.id) ? 30 : stage === 'infant' ? 40 : 45;
   const moodAfter = upTo => history.slice(0, upTo).reduce((m, h) => Math.max(0, Math.min(100, m + (MOOD_STEP[h.approach] ?? 0))), startMood());
   const mood = () => moodAfter(history.length);
@@ -165,14 +183,32 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   const box=(w,h,d,c,x,y,z)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z);
   rug.material.color.set(selected.id==='bed'?'#c7c3e6':selected.id==='store'?'#c6d7df':'#bfe0d8');
   wall.material.color.set(selected.id==='bed'?'#d6dcf2':'#fdf1d2');
-  if(selected.id==='milk') {box(1.25,.12,.9,'#c89b79',1,.43,.45);box(.12,.45,.12,'#a77d5c',1,.2,.45);const cup=add(new THREE.CylinderGeometry(.1,.08,.25,24),'#f4a7b8',1,.61,.45);cup.rotation.z=1.3;const spill=add(new THREE.CircleGeometry(.34,32),'#fffaf0',1.2,.496,.45);spill.rotation.x=-Math.PI/2;}
-  if(selected.id==='bed') {box(1.4,.25,1.3,'#bea6cc',1,.15,.1);box(1.3,.12,1.2,'#e9deff',1,.34,.1);box(.8,.1,.35,'#fff9e9',1,.44,-.25);add(new THREE.SphereGeometry(.22,24,16),'#ffdc89',-1.5,1.6,-1.5);}
-  if(selected.id==='share' && ['toddler','preschool'].includes(stage)) {add(new THREE.SphereGeometry(.23,24,16),'#ce9b71',1,.32,.45);add(new THREE.SphereGeometry(.16,24,16),'#ce9b71',1,.63,.45);[-1,1].forEach(s=>add(new THREE.SphereGeometry(.08,16,12),'#ce9b71',1+s*.13,.77,.45));box(.65,.08,.4,'#8dabe0',1,.06,1);}
+  // Soft, rounded toys that sit on the rug beside the illustrated baby.
+  const soft=(w,h,d,c,x,y,z,r=.06)=>add(new RoundedBoxGeometry(w,h,d,5,Math.min(r,w/2.01,h/2.01,d/2.01)),c,x,y,z), ballAt=(r,c,x,y,z,sx=1,sy=1,sz=1)=>{const b=add(new THREE.SphereGeometry(r,36,24),c,x,y,z);b.scale.set(sx,sy,sz);return b;}, tube=(r1,r2,h,c,x,y,z)=>add(new THREE.CylinderGeometry(r1,r2,h,48),c,x,y,z);
+  if(selected.id==='milk') {
+    tube(.46,.46,.07,'#d9a46c',1.25,.34,.4);tube(.43,.43,.03,'#c08a55',1.25,.295,.4);[[-.27,.2],[.27,.2],[0,-.28]].forEach(([a,b])=>{tube(.045,.035,.3,'#c08a55',1.25+a,.15,.4+b);});
+    const cup=tube(.105,.085,.25,'#f0889f',1.12,.475,.34);cup.rotation.z=1.42;cup.rotation.y=.35;const rim=add(new THREE.TorusGeometry(.105,.014,12,48),'#ffd9e0',.995,.494,.385);rim.rotation.y=Math.PI/2+.35;rim.rotation.x=0;
+    const drip=ballAt(.07,'#fffaf0',1.33,.3,.84,.8,1.5,.35);drip.material.roughness=.25;const puddle=ballAt(.2,'#fffaf0',1.36,.008,.98,1.3,.06,.8);puddle.material.roughness=.25;
+    const spill=add(new THREE.SphereGeometry(.27,36,24).scale(1.15,.05,.95),'#fffaf0',1.28,.378,.5);spill.material.roughness=.25;}
+  if(selected.id==='bed') {
+    const pillow=ballAt(.42,'#cdbbe8',1.3,.15,.25,1.25,.38,.95);pillow.rotation.z=.05;const top=ballAt(.3,'#efe6fb',1.36,.31,.22,1.25,.36,.95);top.rotation.z=-.06;
+    const cover=soft(.46,.075,.36,'#5d86c6',1.02,.045,.92,.03);cover.rotation.y=.35;const pages=soft(.43,.05,.34,'#fff8e6',1.03,.047,.925,.012);pages.rotation.y=.35;const front=soft(.46,.02,.36,'#6f9ad8',1.02,.088,.92,.01);front.rotation.y=.35;
+    const moon=add(new THREE.TorusGeometry(.07,.024,12,32,Math.PI*1.25),'#ffe08a',1.02,.101,.92);moon.rotation.x=-Math.PI/2;moon.rotation.z=.9;
+    const lamp=ballAt(.15,'#ffe9ad',1.88,.2,.75);lamp.material.emissive.set('#ffcf6b');lamp.material.emissiveIntensity=.9;tube(.09,.11,.06,'#c08a55',1.88,.03,.75);}
+  if(selected.id==='share' && ['infant','toddler','preschool'].includes(stage)) {
+    const fur='#c58d5e',pale='#f0d3ae',X=1.55,Zt=.1;
+    ballAt(.23,fur,X,.25,Zt,1,1.05,.9);ballAt(.15,pale,X,.25,Zt+.11,1,1.1,.75);ballAt(.185,fur,X,.6,Zt,1.08,.98,1);ballAt(.075,pale,X,.55,Zt+.165,1.15,.9,.8);ballAt(.026,'#4a2d1c',X,.575,Zt+.228,1.3,.9,.8);
+    [-1,1].forEach(q=>{ballAt(.07,fur,X+q*.145,.755,Zt,1,1,.7);ballAt(.043,pale,X+q*.145,.755,Zt+.035,1,1,.6);ballAt(.02,'#2f1c12',X+q*.07,.625,Zt+.17);const arm=ballAt(.085,fur,X+q*.23,.33,Zt+.07,.8,1.35,.8);arm.rotation.z=q*.6;ballAt(.1,fur,X+q*.15,.09,Zt+.2,.95,.9,1.25);ballAt(.06,pale,X+q*.15,.095,Zt+.31,1,1,.4);});
+    soft(.62,.1,.32,'#4f7fc0',1.02,.17,.92,.04);soft(.36,.2,.32,'#f2b84b',.9,.31,.92,.05);soft(.21,.29,.31,'#e8705a',1.23,.34,.92,.06);soft(.015,.12,.22,'#cfe8f7',1.337,.39,.92,.006);
+    [.84,1.2].forEach(wx=>[.77,1.08].forEach(wz=>{const wheel=tube(.095,.095,.07,'#4b3a33',wx,.095,wz);wheel.rotation.x=Math.PI/2;const hub=tube(.042,.042,.078,'#f7e3bf',wx,.095,wz);hub.rotation.x=Math.PI/2;}));}
   if(selected.id==='share' && stage==='school') {box(1.2,.08,.9,'#c89b79',1,.32,.4);box(.35,.3,.35,'#8dabe0',.8,.51,.4);box(.3,.22,.3,'#efb98d',1.2,.47,.4);}
   if(selected.id==='share' && stage==='teen') {box(.65,.8,.1,'#8dabe0',1,.75,.2);const sleeve=box(.55,.25,.1,'#8dabe0',.5,1,.2);sleeve.rotation.z=.4;const other=box(.55,.25,.1,'#8dabe0',1.5,1,.2);other.rotation.z=-.4;}
   if(selected.id==='bed' && stage==='teen') {box(.17,.3,.03,'#394655',1,.55,.8);box(.13,.24,.01,'#9fd3ed',1,.55,.82);}
   if(selected.id==='bed' && stage==='school') {box(.48,.33,.02,'#fffaf0',1,.56,.8);}
-  if(selected.id==='store') {[-1,0,1].forEach(i=>{box(3,.1,.6,'#a0b8c0',.4,.6+i*.45,-1.6);for(let j=0;j<5;j++)box(.25,.3,.25,['#efb98d','#a8c9a7','#f5dc9b'][j%3],-.7+j*.5,.81+i*.45,-1.6);});box(.8,.4,.5,'#8eacb9',1.1,.3,.7);}
+  if(selected.id==='store') {
+    const X=1.45,Zt=.35;soft(.8,.05,.54,'#d8574b',X,.05,Zt,.025);[-1,1].forEach(q=>{for(let i=0;i<7;i++)soft(.05,.3,.03,'#e8705a',X-.36+i*.12,.2,Zt+q*.26,.012);for(let i=0;i<5;i++)soft(.03,.3,.05,'#e8705a',X+q*.39,.2,Zt-.2+i*.1,.012);soft(.86,.05,.045,'#c94a40',X,.36,Zt+q*.265,.02);soft(.045,.05,.57,'#c94a40',X+q*.405,.36,Zt,.02);});
+    const h=add(new THREE.TorusGeometry(.36,.02,12,48,Math.PI),'#c94a40',X,.37,Zt);h.scale.y=.75;soft(.22,.34,.14,'#fff4dc',X-.2,.3,Zt,.03);ballAt(.11,'#e85d4a',X+.12,.36,Zt-.04);ballAt(.1,'#f3a63c',X+.27,.35,Zt+.05);
+    const bag=soft(.32,.4,.13,'#ffb938',.98,.23,.95,.06);bag.rotation.set(-.12,.18,-.06);const strip=soft(.325,.13,.137,'#7cc46b',.98,.25,.953,.05);strip.rotation.copy(bag.rotation);const star=ballAt(.05,'#fff7e0',.995,.255,1.025,1,1,.35);star.rotation.copy(bag.rotation);const seal=soft(.34,.045,.05,'#e8705a',1.0,.44,.925,.015);seal.rotation.copy(bag.rotation);}
  }
 
   const speech = () => moment().speech;
@@ -186,27 +222,94 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   }
   let designFrom = 'library';
   const welcome = () => goTo('welcome');
-  const library = () => goTo('library');
+  const library = () => { custom.stop(); talk = null; goTo('library'); };
+  // Back: one step back from any page.
+  let journalFrom = 'library';
+  const reviseAnswer = () => { history.length = round; comparing = false; customOpen = false; G.chosen = null; G.phase = 'choose'; run(['jump', 11.6]); render(); };
+  function goBack() {
+    const p = G.phase;
+    if (p === 'create') return designFrom === 'welcome' ? welcome() : library();
+    if (p === 'library') return welcome();
+    if (p === 'journal') { G.phase = journalFrom; return render(); }
+    if (p === 'research') { if (G.chosen && history[round]) { G.phase = 'analysis'; return render(); } return library(); }
+    if (talking() && talk.i > 0) {
+      talk.i--;
+      if (p === 'intro' && talk.i === 0 && towerFalls()) run(['jump', -1.6], ['play', TOWER_FALL]);
+      return renderTalk();
+    }
+    if (custom.isCustom(p)) {
+      if (p === 'custom-choose' && !talking() && reopenTalk(p, 'custom')) return;
+      talk = null;
+      return custom.back() || library();
+    }
+    if (talking()) {
+      talk = null;
+      if (!round) return library();
+      upcoming = Promise.resolve(story[round]); round--;   // the next part is already written, so keep it
+      G.chosen = { style: 'dis' }; G.phase = 'analysis'; return render();
+    }
+    if (p === 'choose') { if (customOpen) { customOpen = false; return render(); } return reopenTalk(round ? 'choose' : 'intro', round) || library(); }
+    if (p === 'react') return reviseAnswer();
+    if (p === 'analysis') { if (comparing) comparing = false; else G.phase = 'react'; return render(); }
+    if (p === 'summary') { journal.pop(); save(); comparing = false; G.phase = 'analysis'; return render(); }   // saved again when the scene is finished again
+    library();
+  }
+  // The tower stands until the line that says it fell.
+  const TOWER_FALL = 5.9;
+  const towerFalls = () => selected.id === 'tower' && ['toddler','preschool'].includes(stage);
+  function nextLine(skipAll = false) {
+    if (!talking()) return;
+    if (!skipAll && talk.i < talk.lines.length - 1) {
+      talk.i++;
+      if (G.phase === 'intro' && talk.i === 1 && towerFalls()) run(['jump', TOWER_FALL], ['play', 11.6]);
+      renderTalk(); return;
+    }
+    talk = null;
+    if (G.phase === 'intro') { run(['jump', 11.6]); G.phase = 'choose'; }
+    render();
+    panel.querySelector('h2')?.focus({ preventScroll: true });
+  }
+  function renderTalk() {
+    talkBox.hidden = !talking(); document.body.toggleAttribute('data-talking', talking());
+    if (!talking()) return;
+    const { lines, i } = talk, line = lines[i], last = i === lines.length - 1;
+    talkBox.innerHTML = `<p class="talk-step">${custom.isCustom(G.phase) ? 'Practice question · What happens' : `Round ${round + 1} of ${turnLimit} · ${round ? 'What happens next' : 'What happens'}`}</p>
+      ${line.who ? `<p class="talk-who">${escapeHTML(line.who)}</p>` : ''}<p class="talk-text" aria-live="polite">${escapeHTML(line.text)}</p>
+      <div class="talk-foot"><span class="talk-dots" aria-label="Line ${i + 1} of ${lines.length}">${lines.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</span>${last ? '' : '<button class="text-button" data-talk="skip">Skip</button>'}<button class="next-btn" data-talk="next">${last ? 'Choose a response →' : 'Continue →'}</button></div>`;
+    talkBox.querySelector('.next-btn').focus({ preventScroll: true });
+  }
+  talkBox.onclick = event => { const b = event.target.closest('[data-talk]'); if (!b) return; sound.click(); nextLine(b.dataset.talk === 'skip'); };
+  function renderRecap() {
+    const r = talking() ? null : custom.isCustom(G.phase) ? custom.recap() : ['choose','react'].includes(G.phase) ? { title: variant().name, when: round ? `Round ${round + 1} · What happened next` : '', text: story[round]?.summary || (info()?.beats || [variant().intro]).map(named).join(' ') } : null;
+    recapBox.hidden = !r;
+    if (!r) return;
+    const html = `<p class="recap-head"><b>${escapeHTML(r.title)}</b><small>${r.when || 'What just happened'}</small></p><p>${escapeHTML(r.text)}</p>${r.line ? `<p class="recap-line"><b>${escapeHTML(r.who)}:</b> ${escapeHTML(r.line)}</p>` : ''}`;
+    recapBox.innerHTML = html;
+    if (G.phase !== 'react') { const copy = document.createElement('div'); copy.className = 'recap-inline'; copy.innerHTML = html; panel.querySelector('h2')?.closest('.step-head')?.after(copy) ?? panel.querySelector('h2')?.after(copy); }   // phones show it inside the panel
+  }
+  // The recap fills the free space to the left of the panel.
+  const fitRecap = () => { if (recapBox.hidden) return; const free = panel.getBoundingClientRect().left - recapBox.offsetLeft - 20; recapBox.style.maxWidth = Math.max(220, Math.min(560, free)) + 'px'; };
   function start(id, nextStage = stage) {
     const scenario = SCENARIOS.find(item => item.id === id);
     if (!scenario?.variants[nextStage]) return;
     stage = nextStage;
     selected = scenario;
     round = 0;
-    turnLimit = 3;
-    history = [];
+    turnLimit = ROUNDS;
+    history = []; story = []; upcoming = null;
     order = shuffle();
     customOpen = false; comparing = false;
     G.chosen = null;
     store.set(SEEN_KEY, '1');
     decorate();
     G.phase = 'intro';
+    startTalk('intro', [...(info()?.beats || [variant().intro]).map((text, i) => ({ text: named(text), mood: openingMoods(selected.id, stage)[i] })), { mood: openingMoods(selected.id, stage).at(-1), who: `${name}${stage === 'infant' ? ' signals' : ''}`, text: speech() }]);
     introAt = clock.now();
     // The opening plays and waits for the visitor instead of switching to the choices on its own.
-    run(['jump', selected.id === 'tower' && ['toddler','preschool'].includes(stage) ? -1.6 : 7.9], ['play', 11.6]);
+    if (towerFalls()) run(['jump', -1.6], ['play', TOWER_FALL]); else run(['jump', 7.9], ['play', 11.6]);
     render();
   }
-  function choose(index, text, selfSelected = false) {
+  function choose(index, text, ownReply = null) {
     if (G.phase !== 'choose' || !Number.isInteger(index) || index < -1 || index >= STYLES.length) return;
     const style = STYLES[index];
     history.push({
@@ -214,16 +317,18 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       styleName: style?.name || 'Not classified',
       text: text || choices()[index],
       prompt: speech(),
-      reply: style ? replyFor(round, style.id) : null,
+      reply: ownReply || (style ? replyFor(round, style.id) : null),
       lens: lensId(),
       analysis: { task: lens().title, perspective: imaginedPerspective(style?.id,lensId()), explanation: responseExplanation(style?.id,lensId()), checkIns: lens().factors.map(f => ({name:f.name,direction:checkpointDirection(style?.id,f.id,moment().focus.includes(f.id)).label})), source: SOURCES[lens().source].url },
-      selfSelected,
+      selfSelected: false, aiEstimated: !!ownReply,
     });
     history.at(-1).mood = mood();
     customOpen = false;
     G.chosen = { style: index === 0 || index === 1 ? 'warm' : 'dis', level: style?.id || null };
     G.pickAt = clock.now();
     replyAt = clock.now() + 0.6;
+    story.length = round + 1;
+    upcoming = round < turnLimit - 1 ? writeNext() : null;   // starts now, so it is usually ready after the analysis
     G.phase = 'react';
     sound.cue(style?.id);
     run(['jump', 11.6]);
@@ -231,7 +336,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(journal)); } catch {} }
   function complete() {
-    journal.push({name: variant().name, character: name, stage: STAGES[stage].label, lens: lens().title, date: new Date().toLocaleString(), turns: history.map(item => ({...item})), plan: ''});
+    journal.push({name: variant().name, character: name, stage: STAGES[stage].label, lens: lens().title, date: new Date().toLocaleString('en-US'), turns: history.map(item => ({...item})), plan: ''});
     journal = journal.slice(-30);
     save();
     G.phase = 'summary';
@@ -248,18 +353,19 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     }).join('');
   }
   const tipFor = (styleId, lens, turn) => {
-    // English repair suggestions carry no generic example, so the scene's own level-1 line is the example.
     const base = String(repairSuggestion(styleId, lens)).split(/\s(?:For example|e\.g\.)[,:]?\s/i)[0].trim();
     const best = turn?.choices?.[0];
-    return `${escapeHTML(base)}${styleId !== 'level1' && best ? `<span class="tip-example">Try saying: “${escapeHTML(named(best).replace(/^[“"]+|[”"]+$/g, ''))}”</span>` : ''}`;
+    return `${escapeHTML(base)}${styleId !== 'level1' && best ? `<span class="tip-example">For example: ${escapeHTML(named(best))}</span>` : ''}`;
   };
+  const tipBlock = (...args) => { const [base, example] = tipFor(...args).split('<span class="tip-example">'); return bullets(base.replace(/[,;:]\s*$/, '.')) + (example ? `<p class="tip-line">🗣️ ${example.replace('</span>', '')}</p>` : ''); };
   const areaList = (styleId, turn) => `<ul class="area-list">${areaChips(styleId, turn)}</ul>`;
   function compareView() {
     const mine = active()?.approach;
-    return `<div class="sheet-head"><button class="icon-btn ghost" data-action="compare-close" aria-label="Back to my result">${ICON.back}</button><h2>Five responses, five outcomes</h2></div><p class="step-hint">The same moment, said five ways. See how ${escapeHTML(name)} might react to each.</p>
-      <div class="compare-row">${STYLES.map((style, k) => `<article class="compare-card ${style.id === mine ? 'mine' : ''}">${pill(style)}${style.id === mine ? '<small class="mine-tag">You chose this</small>' : ''}
-        <p class="compare-said">${escapeHTML(choices()[k])}</p>
-        ${replyFor(round, style.id) ? `<p class="compare-reply">${escapeHTML(replyFor(round, style.id))}</p>` : ''}
+    return `<div class="sheet-head"><button class="icon-btn ghost" data-action="compare-close" aria-label="Back to my result">${ICON.back}</button><h2>Five responses, five outcomes</h2></div>${lead([['💬', `The same moment, <b>answered five ways</b>`], ['👶', `See <b>how ${escapeHTML(name)} might react</b> to each one`]])}
+      <section class="types-row">${typesButton()}${typesPanel(mine)}</section>
+      <div class="compare-row">${STYLES.map((style, k) => `<article class="compare-card ${style.id === mine ? 'mine' : ''}">${pill(style)}${style.id === mine ? `<small class="mine-tag">${active()?.aiEstimated ? 'What you wrote fits here' : 'You chose this'}</small>` : ''}
+        <p class="compare-said">🗣️ ${escapeHTML(choices()[k])}</p>
+        ${replyFor(round, style.id) ? `<p class="compare-reply">👶 ${escapeHTML(replyFor(round, style.id))}</p>` : ''}
         ${heartRow(Math.max(0, Math.min(100, moodAfter(round) + MOOD_STEP[style.id])), 'small')}</article>`).join('')}</div>
       <div class="sheet-actions">${button('Back to my result','compare-close','next-btn')}${button('Try another response','retry','retry')}</div>`;
   }
@@ -267,18 +373,18 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     if (comparing) return compareView();
     const style = activeStyle();
     const last = round === turnLimit - 1;
-    const canExtend = last && turnLimit === 3 && (info()?.extraTurns?.length || 0) > 0;
     const before = moodAfter(round), after = moodAfter(round + 1);
     const n = escapeHTML(name);
-    return `${stepHead(4, 'Evidence-based analysis', 'What type of response this was, how it affects development, and what to try next time.', ` · Round ${round + 1}`)}
-      ${theoryTag(`Framework: the five MAPS response levels × developmental indicators for ${escapeHTML(lens().title)}.`, ['maps', 'erikson'])}
-      <section class="result-block"><h3>Response type <small class="h-note">MAPS framework</small></h3><div class="type-row">${pill(style)}${delta(before, after)}</div>${style ? `<p>${LEVEL_SHORT[style.id]}</p>` : '<p>Your own words, not classified.</p>'}</section>
-      <section class="result-block"><h3>What ${n} might be ${stage === 'infant' ? 'feeling' : 'thinking'}</h3><p class="feel-box">“${imaginedPerspective(style?.id, lensId())}”</p><p class="fine">An imagined perspective, not a prediction.</p></section>
-      <section class="result-block"><h3>Effect on ${n}’s development <small class="h-note">${escapeHTML(lens().title)}</small></h3>${areaList(style?.id)}</section>
-      <section class="result-block tip-block"><h3>${style?.id === 'level5' ? 'Safety first' : 'Next time, try this'}</h3><p>${tipFor(style?.id, lensId(), moment())}</p></section>
-      <details class="more"><summary>Why does this matter?</summary><p>${responseExplanation(style?.id,lensId()).replaceAll('Mia',n)}</p><p class="fine">Basis: ${lens().title}. Areas are reflection prompts, not measurements. <a href="${SOURCES[lens().source].url}" target="_blank" rel="noopener">Read the original research</a></p></details>
-      <div class="sheet-actions">${button(last ? 'Finish scene' : 'Next round →','next','next-btn')}${button('Try another response','retry','retry')}</div>
-      <div class="sheet-links">${button('Compare all five','compare','text-button')}${canExtend ? button('Keep going (2 more)','extend','text-button') : ''}</div>`;
+    return `${stepHead(4, 'How did your response land?', '', ` · Round ${round + 1}`)}
+      ${lead([['🏷️', '<b>Which type</b> of response it was'], ['🌱', `<b>What it does</b> for ${n}’s development`], ['💡', '<b>What to try</b> next time']])}
+      <section class="result-block"><h3>🏷️ Response type${active()?.aiEstimated ? ' <small class="h-note">Judged by AI</small>' : ''} ${typesButton()}</h3>${typesPanel(style?.id)}<div class="type-row">${pill(style)}${delta(before, after)}</div>${style ? bullets(LEVEL_SHORT[style.id]) : '<p>Your own words, not classified.</p>'}</section>
+      <section class="result-block"><h3>💭 What ${n} might be ${stage === 'infant' ? 'feeling' : 'thinking'}</h3><p class="feel-box">“${imaginedPerspective(style?.id, lensId())}”</p><p class="fine">An imagined perspective, not a prediction.</p></section>
+      <section class="result-block"><h3>🌱 Effect on ${n}’s development <small class="h-note">${escapeHTML(lens().title)}</small></h3>${areaList(style?.id)}</section>
+      <section class="result-block tip-block"><h3>${style?.id === 'level5' ? '🛟 Safety first' : '💡 Next time, try this'}</h3>${tipBlock(style?.id, lensId(), moment())}</section>
+      <details class="more"><summary>🔍 Why does this matter?</summary>${bullets(responseExplanation(style?.id,lensId()).replaceAll('Mia',n))}<p class="fine">Basis: ${lens().title}. <a href="${SOURCES[lens().source].url}" target="_blank" rel="noopener">Read the original research</a></p></details>
+      ${basis(theoryTag(`Framework: the five MAPS response levels and the developmental indicators for ${escapeHTML(lens().title)}.`, ['maps', 'erikson']))}
+      <div class="sheet-actions">${button(last ? 'Finish this scene' : 'Continue: what happens next? →','next','next-btn')}${button('Try another response','retry','retry')}</div>
+      <div class="sheet-links">${button('Compare all five responses','compare','text-button')}</div>`;
   }
   function moodLine() {
     const points = [startMood(), ...history.map((_, i) => moodAfter(i + 1))];
@@ -292,26 +398,26 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     // One card per exchange: what the child signalled, what you said, how they reacted and what it touched.
     const cards = history.map((h, i) => {
       const style = STYLES.find(s => s.id === h.approach);
-      const turn = turns()[i];
+      const turn = turnAt(i);
       return `<article class="ex-card"><header><b>${i + 1}</b>${pill(style)}${delta(moodAfter(i), moodAfter(i + 1))}</header>
         <p class="ex-child"><span>${escapeHTML(name)}</span>${escapeHTML(h.prompt)}</p>
         <p class="ex-you"><span>You</span>${escapeHTML(h.text)}</p>
         ${h.reply ? `<p class="ex-child"><span>${escapeHTML(name)}</span>${escapeHTML(h.reply)}</p>` : ''}
-        <p class="ex-feel">“${escapeHTML(h.analysis?.perspective || imaginedPerspective(h.approach, h.lens))}”</p>
-        ${turn ? areaList(h.approach, turn) : ''}
-        <p class="next-step"><b>${h.approach === 'level5' ? 'Safety first' : 'Next time'}</b> ${tipFor(h.approach, h.lens, turn)}</p></article>`;
+        <p class="ex-feel">💭 “${escapeHTML(h.analysis?.perspective || imaginedPerspective(h.approach, h.lens))}”</p>
+        ${turn ? `<h4>🌱 Effect on development</h4>${areaList(h.approach, turn)}` : ''}
+        <h4>${h.approach === 'level5' ? '🛟 Safety first' : '💡 Next time, try this'}</h4>${tipBlock(h.approach, h.lens, turn)}</article>`;
     }).join('');
-    return `<div class="result-top"><p class="kicker">${escapeHTML(variant().name)}</p><h2>Scene complete</h2><p class="step-hint">Here is a review of this practice session.</p>${heartRow(mood(), 'big')}<p class="feel-note">${escapeHTML(name)} ended up feeling ${moodWord(mood())}</p>${moodLine()}</div>
-      ${worst && !['level1','level2'].includes(worst.approach) ? `<p class="next-step"><b>Try next time</b> ${repairSuggestion(worst.approach, worst.lens)}</p>` : ''}
-      <div class="sheet-actions">${other ? `<button class="next-btn" data-scenario="${other.id}">Next scene: ${escapeHTML(getVariant(other, stage, name).name)}</button>` : button('All scenes','library','next-btn')}${button('Replay this scene','replay','retry')}</div>
-      <h3>Each exchange</h3>${cards}
+    return `<div class="result-top"><p class="kicker">${escapeHTML(variant().name)}</p><h2>Scene complete 🎉</h2><p class="step-hint">Here is a review of this practice session.</p>${heartRow(mood(), 'big')}<p class="feel-note">${escapeHTML(name)} ended up feeling ${moodWord(mood())}</p>${moodLine()}</div>
+      ${worst && !['level1','level2'].includes(worst.approach) ? `<section class="result-block tip-block"><h3>💡 Something to try next time</h3>${bullets(repairSuggestion(worst.approach, worst.lens))}</section>` : ''}
+      <div class="sheet-actions">${other ? `<button class="next-btn" data-scenario="${other.id}">Next scene: ${escapeHTML(getVariant(other, stage, name).name)}</button>` : button('All scenes','library','next-btn')}${button('Replay this scene','replay','retry')}${other ? button('Exit to all scenes','library','retry') : ''}</div>
+      <section class="types-row"><h3>📖 Round by round ${typesButton()}</h3>${typesPanel()}</section>${cards}
       ${disclaimer()}`;
   }
   function sceneTiles() {
     return SCENARIOS.filter(s => s.variants[stage]).map(s => {
       const v = getVariant(s, stage, name), meta = info(s);
       const done = journal.some(j => j.name === v.name && j.stage === STAGES[stage].label);
-      return `<button class="scene-tile ${done ? 'done' : ''}" data-scenario="${s.id}"><span class="art art-${s.id}">${SCENE_ART[s.id]}</span><b>${escapeHTML(v.name)}</b><small>${escapeHTML(meta ? named(firstSentence(meta.summary)) : v.setting)}</small>${done ? '<em>Played</em>' : ''}</button>`;
+      return `<button class="scene-tile ${done ? 'done' : ''}" data-scenario="${s.id}"><span class="art art-${s.id}">${SCENE_EMOJI[s.id] || SCENE_ART[s.id]}</span><b>${escapeHTML(v.name)}</b><small>${escapeHTML(meta ? named(firstSentence(meta.summary)) : v.setting)}</small>${done ? '<em>Played</em>' : ''}</button>`;
     }).join('');
   }
   function render() {
@@ -320,50 +426,56 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     panel.dataset.phase = G.phase;
     document.body.dataset.phase = G.phase;
     const inApp = !['title','create'].includes(G.phase);
+    header.querySelector('.page-nav').hidden = ['title','welcome'].includes(G.phase);
+    header.querySelector('[data-nav="exit"]').hidden = G.phase === 'library';
+    document.body.toggleAttribute('data-nav', !header.querySelector('.page-nav').hidden);
     header.querySelector('.header-actions').hidden = !inApp;
     nav.setAttribute('aria-current', G.phase === 'library' ? 'page' : 'false');
-    panel.hidden = !inApp;
+    panel.hidden = !inApp || talking();
     if (custom.isCustom(G.phase)) panel.innerHTML = custom.html();
+    // The child card: name, age and a big "dress up" button, shown on the home page and the scene list.
+    const babyCard = () => `<div class="baby-card"><span class="baby-ava" aria-hidden="true">👶</span><div class="baby-id"><label for="characterName">Baby’s name</label><input id="characterName" maxlength="24" value="${escapeHTML(name)}" autocomplete="off"><small>${escapeHTML(stageInfo(stage).short)} · ${escapeHTML(stageInfo(stage).ages)} years</small></div>${button('👗 Change look','design','dress-btn')}</div>`;
     if (G.phase === 'welcome') panel.innerHTML = `
       <p class="cred"><span class="cred-rule" aria-hidden="true"></span><span>Harvard Graduate School of Education<small>Evidence-based parenting research project</small></span></p>
-      <h1 class="logo">Baby Sim</h1>
-      <p class="tagline">Grounded in developmental psychology and education research: rehearse the hard parenting moments in a safe simulation, before they happen.</p>
-      <div class="stats" role="list"><div role="listitem"><b>${THEORY_IDS.length}</b><span>verified studies<br>and guidelines</span></div><div role="listitem"><b>5</b><span>developmental stages<br>ages 0–18</span></div><div role="listitem"><b>5-level</b><span>MAPS<br>response framework</span></div></div>
-      <button class="mode-card primary" data-action="library"><b>Practice everyday scenes</b><small>5 common scenes · about 2 minutes each · instant feedback</small><span aria-hidden="true">›</span></button>
-      <button class="mode-card" data-action="custom-start"><b>Analyze my own situation</b><small>Describe a real moment and get a research-backed analysis and practice</small><span aria-hidden="true">›</span></button>
-      <div class="frameworks"><p>Theoretical foundations</p><ul>${FRAMEWORKS.map(f => `<li>${f.name}<i>${f.who}</i></li>`).join('')}</ul></div>
-      <p class="fine">No scores. Everything stays in your browser. ${button('See all the research','research','text-button inline')} · ${button('Customize your baby','design','text-button inline')}<br>An independent student project at the Harvard Graduate School of Education; not an official Harvard University product. For learning only — not a substitute for professional advice.</p>`;
+      <h1 class="w-title">First, make the baby<br>look like your child</h1>
+      <label class="w-name" for="characterName"><span>What’s your baby’s name?</span><input id="characterName" maxlength="24" value="${store.get('baby-sim-name', '') ? escapeHTML(name) : ''}" autocomplete="off" placeholder="For example: Mia"></label>
+      <button class="w-dress" data-action="design"><span class="w-dress-ico" aria-hidden="true">👗</span><b>Customize my baby</b><small>Skin · Face · Hair · Clothes</small></button>
+      ${button('My baby is ready. Start practicing →','library','w-start')}`;
     if (G.phase === 'library') panel.innerHTML = `
       <h2>Choose a scene</h2><p class="step-hint">Pick your child’s age, then tap a scene to begin.</p>
+      ${babyCard()}
       <p class="field-label">How old is your child?</p>
       <div class="age-toggle" role="tablist" aria-label="Child’s age">${AGES.map(id => { const s = stageInfo(id); return `<button role="tab" aria-selected="${id === stage}" data-age="${id}"><b>${escapeHTML(s.short)}</b><small>${escapeHTML(s.ages)} yrs</small></button>`; }).join('')}</div>
-      <p class="field-label">Scenes</p>
-      <div class="scene-grid">${sceneTiles()}</div>
-      ${theoryTag('Scenes are built around developmental stages: each stage has its own core task, and the same response can land differently at different ages.', ['erikson'])}
-      <div class="name-row"><label for="characterName">Child’s name</label><input id="characterName" maxlength="24" value="${escapeHTML(name)}" autocomplete="off">${button('Change look','design','text-button')}</div>`;
-    if (G.phase === 'intro') panel.innerHTML = `
-      ${stepHead(1, 'See what’s happening', 'Read the situation. When you’re ready, tap the button below.')}
-      ${info() ? `<p class="scene-summary">${escapeHTML(named(info().summary))}</p><p class="need-line"><b>💡 What ${escapeHTML(name)} may need</b> ${escapeHTML(named(info().need))}</p>` : ''}
-      ${theoryTag(`Developmental lens: ${escapeHTML(lens().title)}, the core task of the ${escapeHTML(stageInfo(stage).short.toLowerCase())} stage (ages ${escapeHTML(stageInfo(stage).ages)}).`, ['erikson'])}
-      ${button('I’m ready: choose a response →','skip','next-btn big ready')}`;
+      <section class="lib-sec own">
+        <p class="sec-title">Personalized practice</p>
+        <button class="menu-btn own-btn" data-action="custom-start"><span class="mi" aria-hidden="true">📝</span><b>Practice with a real situation of your own</b><small>Describe something that really happened and get research-based analysis and suggestions</small></button>
+      </section>
+      <section class="lib-sec">
+        <p class="sec-title">Everyday scenes</p>
+        <div class="scene-grid">${sceneTiles()}</div>
+      </section>
+      ${basis(theoryTag('Scenes are built around developmental stages. Each stage has its own core task, and the same response can land differently at different ages.', ['erikson']))}
+      <p class="fine lib-foot">Based on ${THEORY_IDS.length} verified research sources · ${button('See the research','research','text-button inline')} · ${button(soundOn ? 'Sound: on' : 'Sound: off','sound-toggle','text-button inline')} · <a class="text-button inline" href="../baby-sim-zh/" lang="zh-CN">中文版</a><br>An independent research project at the Harvard Graduate School of Education. For learning only.</p>`;
+    if (G.phase === 'intro') panel.innerHTML = '';   // told in the dialogue box
     if (G.phase === 'choose') panel.innerHTML = `
-      ${stepHead(2, 'How would you respond?', 'Pick the one closest to what you would really do. There is no single right answer.', turnLimit > 1 ? ` · Round ${round + 1}` : '')}
+      ${stepHead(2, 'How would you respond?', '', turnLimit > 1 ? ` · Round ${round + 1}` : '')}
+      ${honestNote()}
       <p class="child-line"><span>${escapeHTML(name)}</span>${escapeHTML(speech())}</p>
       <div class="choices">${order.map((index,position) => `<button class="choice" data-choice="${index}"><b>${String.fromCharCode(65+position)}</b><span>${escapeHTML(choices()[index])}</span></button>`).join('')}</div>
       <div class="tray-links">${button('None of these? Write your own','custom','text-button')}</div>
-      ${theoryTag('The five options map to five levels based on the MAPS parenting scale, from warm and structured to potentially harmful.', ['maps', 'baumrind'])}`;
+      ${basis(theoryTag('The five options are written with reference to the MAPS parenting scale.', ['maps', 'baumrind']))}`;
     if (G.phase === 'react') {
       const entry = active();
       panel.innerHTML = `${stepHead(3, `${escapeHTML(name)}’s reaction`, `See how ${escapeHTML(name)} responds to what you said.`, ` · Round ${round + 1}`)}
         <p class="you-line"><span>You</span>${escapeHTML(entry.text)}</p>
         ${entry.reply ? `<p class="child-line reply"><span>${escapeHTML(name)}</span>${escapeHTML(entry.reply)}</p>` : ''}
         <p class="mood-row">${escapeHTML(name)}’s mood ${delta(moodAfter(round), mood())}</p>
-        ${theoryTag('Reactions are based on parent–child interaction research: each adult response immediately shapes the child’s emotions and next behavior.', stage === 'infant' ? ['tronick', 'bowlby-ainsworth'] : ['tronick', 'patterson'])}
-        ${button('See the analysis →','analyze','next-btn')}`;
+        ${button('See the analysis →','analyze','next-btn')}
+        ${basis(theoryTag('Reactions are based on parent–child interaction research: each adult response immediately shapes the child’s emotions and next behavior.', stage === 'infant' ? ['tronick', 'bowlby-ainsworth'] : ['tronick', 'patterson']))}`;
     }
     if (G.phase === 'analysis') panel.innerHTML = analysis();
     if (G.phase === 'summary') panel.innerHTML = summary();
-    if (G.phase === 'journal') panel.innerHTML = `<h2>Your journal</h2>${journal.length ? journal.slice().reverse().map(j => `<article class="ex-card"><header><b>${escapeHTML(j.name)}</b><small>${escapeHTML(j.date)}</small></header>${j.question ? `<p class="fine">Question: ${escapeHTML(j.question)}</p>` : ''}${j.turns.map(h => `<p class="ex-you"><span>${escapeHTML(styleName(h))}${h.aiEstimated ? ' · AI estimate' : ''}</span>${escapeHTML(h.text)}</p>${h.analysis?.betterResponse ? `<p class="fine">Better way: ${escapeHTML(h.analysis.betterResponse)}</p>` : ''}`).join('')}</article>`).join('') : '<p>Finish a scene and it shows up here. It stays in this browser.</p>'}<div class="sheet-actions">${button('All scenes','library','next-btn')}${journal.length ? button('Download','download','retry') : ''}</div>`;
+    if (G.phase === 'journal') panel.innerHTML = `<h2>Memories</h2><p class="step-hint">${journal.length ? `Every moment you and ${escapeHTML(name)} have practiced is kept here, in this browser only.` : `No memories yet. Finish a scene and it will be saved here.`}</p>${journal.length ? journal.slice().reverse().map(j => `<article class="ex-card"><header><b>${escapeHTML(j.name)}</b><small>${escapeHTML(j.date)}</small></header>${j.question ? `<p class="fine">🙋 Question: ${escapeHTML(j.question)}</p>` : ''}${j.turns.map(h => `<p class="ex-you"><span>${escapeHTML(styleName(h))}${h.aiEstimated ? ' · AI estimate' : ''}</span>${escapeHTML(h.text)}</p>${h.analysis?.betterResponse ? `<p class="fine">💡 A better way: ${escapeHTML(h.analysis.betterResponse)}</p>` : ''}`).join('')}</article>`).join('') : ''}<div class="sheet-actions">${button(journal.length ? 'Keep practicing' : 'Start practicing','library','next-btn')}${journal.length ? button('Download','download','retry') : ''}</div>`;
     if (G.phase === 'research') panel.innerHTML = `<h2>What this is based on</h2><p class="fine">An independent student project at the Harvard Graduate School of Education; not an official Harvard University product. For learning only — not a substitute for professional advice.</p><p>${stageNote}</p><p>The five response types come from a MAPS-based workbook. MAPS measures seven parenting practices; the five levels used here are an interpretation, not a clinical type. Baby and toddler examples adapt it for younger ages.</p><p>The hearts, reactions, and areas are written for reflection. They aren’t a test or a measurement.</p><ul class="source-list">${SOURCES.map(s => `<li><a href="${s.url}" target="_blank" rel="noopener">${s.title}</a></li>`).join('')}</ul><p><a href="research/parenting-development-review.md" target="_blank">Full literature review</a></p><div class="sheet-actions">${G.chosen && history[round] ? button('Back to the scene','back-analysis','next-btn') : button('All scenes','library','next-btn')}</div>`;
     panel.scrollTop = 0;
     if (phaseChanged) {
@@ -371,32 +483,72 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       if (heading) { if (!/BUTTON/.test(heading.tagName)) heading.tabIndex = -1; heading.focus({preventScroll:true}); }
     }
     if (custom.isCustom(G.phase)) custom.afterRender(phaseChanged);
+    renderRecap(); renderTalk();
   }
   function renderCustom() {
     customOpen = true;
-    panel.innerHTML = `${stepHead(2, 'Write your own', 'Type what you would say or do.')}<label for="customText">What would you say?</label><textarea id="customText" maxlength="500" placeholder="Your words or action"></textarea><label for="customStyle">Which response type is closest? (optional)</label><select id="customStyle"><option value="-1">Leave it open</option>${STYLES.map((s,i) => `<option value="${i}">${s.name}</option>`).join('')}</select><p class="fine">The simulator doesn’t read your words; the type you pick decides the reaction.</p><div class="sheet-actions">${button('Say it','send','next-btn')}${button('Back','cancel','retry')}</div>`;
+    panel.innerHTML = `${stepHead(2, 'Write your own', 'Type what you would say or do.')}${honestNote('write what you would really do')}<label for="customText">What would you say?</label><textarea id="customText" maxlength="500" placeholder="Your words or action"></textarea><p id="customNote" class="fine" role="status">AI will read what you write and show how ${escapeHTML(name)} might react.</p><div class="sheet-actions">${button('Say it','send','next-btn')}${button('Back','cancel','retry')}</div>`;
     document.getElementById('customText').focus();
   }
-  function nextRound() { round++; order = shuffle(); comparing = false; G.chosen = null; G.phase = 'choose'; run(['jump',11.6]); render(); }
+  // The parent only writes; the AI works out the type and the child's reaction.
+  async function sendOwn() {
+    const box = document.getElementById('customText'), note = document.getElementById('customNote'), send = panel.querySelector('[data-action="send"]');
+    const text = box.value.trim();
+    if (!text) { box.focus(); return; }
+    box.readOnly = send.disabled = true; send.textContent = 'One moment…'; note.textContent = `${name} is listening…`;
+    const here = () => box.isConnected && G.phase === 'choose';
+    try {
+      const r = await judgeOwnWords({ scene: story[round]?.summary || named(info()?.summary || variant().intro), childLine: speech(), text }, { stage, name }, { timeoutMs: 25000 });
+      if (here()) choose(r.level - 1, text, r.reply);
+    } catch {
+      if (!here()) return;
+      box.readOnly = send.disabled = false; send.textContent = 'Try again'; note.textContent = 'The connection is slow and no result came back. Your words are still here. Please try again.';
+    }
+  }
+  const writeNext = () => {
+    const job = makeNextRound({ scene: named(info()?.summary || variant().intro), onScreen: ON_SCREEN[selected.id] || '', last: round + 1 === turnLimit - 1,
+      history: history.map(h => ({ prompt: h.prompt, text: h.text, reply: h.reply, level: STYLES.findIndex(s => s.id === h.approach) + 1 })) }, { stage, name }, { timeoutMs: 30000 });
+    job.catch(() => {});
+    return job;
+  };
+  async function continueStory(btn) {
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = 'The story continues…';
+    const job = upcoming ||= writeNext();
+    try {
+      const next = await job;
+      if (job !== upcoming || G.phase !== 'analysis' || !btn.isConnected) return;
+      upcoming = null; round++; story[round] = next;
+      order = shuffle(); comparing = false; G.chosen = null;
+      startTalk('choose', [...next.beats, { who: `${name}${stage === 'infant' ? ' signals' : ''}`, text: next.speech, mood: next.mood }]);
+      G.phase = 'choose'; run(['jump', 11.6]); render();
+    } catch {
+      if (job === upcoming) upcoming = null;
+      if (!btn.isConnected) return;
+      btn.disabled = false; btn.textContent = label;
+      if (!panel.querySelector('.story-note')) btn.closest('.sheet-actions').insertAdjacentHTML('beforebegin', '<p class="fine story-note" role="alert">The connection is slow and the next part isn’t ready yet. Please tap again.</p>');
+    }
+  }
   panel.oninput = event => {
     if (custom.isCustom(G.phase) && custom.onInput(event)) return;
-    if (event.target.id === 'characterName') { name = event.target.value.trim().slice(0,24) || 'Mia'; }
+    if (event.target.id === 'characterName') saveName(event.target.value);
   };
   panel.onchange = event => { if (custom.isCustom(G.phase) && custom.onChange(event)) return; if (event.target.id === 'characterName') render(); };
   panel.onclick = event => {
     const target = event.target.closest('button');
     if (!target || target.disabled) return;
     sound.click();
+    if (target.dataset.types !== undefined) { toggleTypes(target); return; }
     if (custom.isCustom(G.phase) && custom.onClick(target)) return;
     if (target.dataset.action === 'custom-start') { custom.start(); return; }
     if (target.dataset.age) { stage = target.dataset.age; if (!selected.variants[stage]) selected = SCENARIOS.find(s => s.variants[stage]); decorate(); render(); panel.querySelector(`[data-age="${stage}"]`)?.focus(); return; }
     if (target.dataset.scenario) { start(target.dataset.scenario, target.dataset.stage || stage); return; }
     if (target.dataset.choice !== undefined) { choose(Number(target.dataset.choice)); return; }
     switch (target.dataset.action) {
-      case 'skip': run(['jump',11.6]); G.phase = 'choose'; render(); break;
       case 'library': library(); break;
       case 'welcome': welcome(); break;
       case 'research': G.phase = 'research'; render(); break;
+      case 'sound-toggle': soundOn = sound.toggle(); render(); break;
       case 'back-analysis': G.phase = 'analysis'; render(); break;
       case 'design': designFrom = G.phase; G.phase = 'create'; run(['jump',clock.createAt]); render(); break;
       case 'replay': start(selected.id); break;
@@ -404,27 +556,17 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       case 'compare': comparing = true; render(); break;
       case 'compare-close': comparing = false; render(); break;
       case 'tip-next': tipIndex++; if (tipIndex >= TIPS.length) store.set(TIPS_KEY, '1'); render(); break;
-      case 'extend':
-        if (G.phase !== 'analysis') break;
-        turnLimit = 3 + info().extraTurns.length; nextRound();
-        break;
       case 'next':
         if (G.phase !== 'analysis') break;
         if (round === turnLimit - 1) complete();
-        else nextRound();
+        else continueStory(target);
         break;
       case 'retry':
         if (G.phase !== 'analysis') break;
-        history.pop(); comparing = false; G.chosen = null; G.phase = 'choose'; run(['jump',11.6]); render(); break;
+        reviseAnswer(); break;
       case 'custom': renderCustom(); break;
       case 'cancel': customOpen = false; render(); break;
-      case 'send': {
-        const text = document.getElementById('customText').value.trim();
-        const index = Number(document.getElementById('customStyle').value);
-        if (text) choose(index,text,index >= 0);
-        else document.getElementById('customText').focus();
-        break;
-      }
+      case 'send': sendOwn(); break;
       case 'download': {
         const blob = new Blob([JSON.stringify(journal,null,2)], {type:'application/json'});
         const url = URL.createObjectURL(blob);
@@ -442,21 +584,21 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     if (target.classList.contains('brand')) return welcome();
     const where = target.dataset.nav;
     if (where === 'library') library();
-    if (where === 'journal') { G.phase = 'journal'; render(); }
+    if (where === 'back') { sound.click(); goBack(); return; }
+    if (where === 'exit') { sound.click(); library(); return; }
+    if (where === 'journal') { if (G.phase !== 'journal') journalFrom = G.phase; G.phase = 'journal'; render(); }
     if (where === 'help') welcome();
     if (where === 'sound') { const on = sound.toggle(); soundBtn.innerHTML = on ? ICON.soundOn : ICON.soundOff; soundBtn.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on'); }
   };
   document.addEventListener('keydown', event => {
+    if (talking()) return;
     if (G.phase === 'custom-choose' && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey && !['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName)) { const p = 'abcde'.indexOf(event.key.toLowerCase()); if (p >= 0) custom.chooseByKey(p); return; }
     if (G.phase !== 'choose' || customOpen || event.repeat || event.metaKey || event.ctrlKey || event.altKey || ['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName)) return;
     const position = 'abcde'.indexOf(event.key.toLowerCase());
     if (position >= 0) choose(order[position]);
   });
   ui.startBtn.onclick = () => (designFrom === 'welcome' ? welcome() : library());
-  const restart = document.getElementById('restartBtn');
-  restart.textContent = 'Leave scene';
-  restart.title = 'Back to all scenes';
-  restart.onclick = library;
+  document.getElementById('restartBtn').hidden = true;   // replaced by Exit in the header
   ui.startBtn.textContent = 'Done →';
   welcome();
 
@@ -497,12 +639,15 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   let hudKey = '';
   return {
     library,
+    getName: () => name,
+    setName: value => { saveName(value); },
+    place: () => G.phase.startsWith('custom-') ? custom.place() : '',
     // Smoothed emotion weights for the 3D child, or null outside a scene.
     emotion(W, dt) {
       const t = targets(W);
       const k = 1 - Math.exp(-dt * 3);
       for (const key in emo) emo[key] += (t[key] - emo[key]) * k;
-      return ['intro','choose','react','analysis','custom-choose','custom-react','custom-analysis'].includes(G.phase) ? { ...emo, hand: selected.id === 'milk' ? 'wipe' : 'pat' } : null;
+      return ['intro','choose','react','analysis','custom-choose','custom-react','custom-analysis'].includes(G.phase) ? { ...emo, scene: G.phase.startsWith('custom-') ? 'own' : selected.id, ...(talking() ? { mood: talk.lines[talk.i].mood, say: talk.lines[talk.i].who && stage !== 'infant' ? talk.lines[talk.i].text : '' } : {}) } : null;
     },
     update(t,W) {
       if (lastPhase !== G.phase) render();
@@ -513,20 +658,30 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       const inScene = ['intro','choose','react','analysis'].includes(G.phase);
       hud.hidden = !inScene;
       const key = inScene ? `${variant().name}|${round}|${turnLimit}|${mood()}|${name}` : '';
-      if (inScene && key !== hudKey) hud.innerHTML = `<div class="hud-scene"><b>${escapeHTML(variant().name)}</b><span class="dots">${Array.from({length: turnLimit}, (_, i) => `<i class="${i < round ? 'done' : i === round ? 'now' : ''}"></i>`).join('')}</span></div>${heartRow(mood())}`;
+      if (inScene && key !== hudKey) hud.innerHTML = `<div class="hud-scene"><b>${escapeHTML(variant().name)}</b><span class="dots">${Array.from({length: turnLimit}, (_, i) => `<i class="${i < round ? 'done' : i === round ? 'now' : ''}"></i>`).join('')}</span></div>
+        <div class="plate"><div class="hex"><b>${hearts(mood())}</b><small>Mood</small></div><div class="plate-txt"><b>${escapeHTML(name)}</b><small>${escapeHTML(stageInfo(stage).short)} · ${escapeHTML(lens().title.split(' vs')[0])} stage</small>${heartRow(mood())}</div></div>`;
       hudKey = key;
       // Speech bubble over the child: their line while choosing, their reply after a response.
       const reply = active()?.reply;
-      const bubbleText = G.phase === 'custom-choose' && !custom.writing() ? custom.childLine() : G.phase === 'choose' && !customOpen ? speech() : G.phase === 'react' && reply && W > replyAt ? reply : '';
+      fitRecap();
+      const bubbleText = talking() ? '' : G.phase === 'custom-choose' && !custom.writing() ? custom.childLine() : G.phase === 'choose' && !customOpen ? speech() : G.phase === 'react' && reply && W > replyAt ? reply : '';
       show(ui.bubble, !!bubbleText);
       if (bubbleText && ui.bubble.textContent !== bubbleText) ui.bubble.textContent = bubbleText;
-      // Opening narration plays as captions over the scene.
-      const beats = G.phase === 'intro' ? (info()?.beats || [variant().intro]).map(named) : [];
-      const beat = beats[Math.min(beats.length - 1, Math.floor((W - introAt - 0.2) / 1.8))];
-      if (caption.textContent !== (beat || '')) caption.textContent = beat || '';
-      caption.classList.toggle('show', !!beat && W - introAt > 0.2);
-      props.visible = ['welcome','library','intro','choose','react','analysis','summary'].includes(G.phase) && selected.id !== 'tower';
-      blocks.forEach(block => { block.visible = ['welcome','library','intro','choose','react','analysis'].includes(G.phase) && selected.id === 'tower'; });
+      // Your words as a second bubble, then a +/- burst once the child reacts.
+      const youText = G.phase === 'react' ? active()?.text || '' : '';
+      youBubble.classList.toggle('show', !!youText);
+      if (youText && youBubble.dataset.t !== youText) { youBubble.dataset.t = youText; youBubble.innerHTML = `<small>You</small>${escapeHTML(youText)}`; }
+      if (G.phase === 'react' && W > replyAt && burstShownFor !== history.length) {
+        burstShownFor = history.length;
+        const d = hearts(moodAfter(round + 1)) - hearts(moodAfter(round));
+        burst.className = d > 0 ? 'up' : d < 0 ? 'down' : 'same';
+        burst.innerHTML = d > 0 ? `+${d} ${ICON.heart}` : d < 0 ? `${d} ${ICON.heart}` : 'No change';
+        burst.style.animation = 'none'; burst.offsetWidth; burst.style.animation = '';
+        burst.classList.add('go');
+      }
+      if (G.phase !== 'react') burst.classList.remove('go');
+      props.visible = ['intro','choose','react','analysis'].includes(G.phase) && selected.id !== 'tower';
+      blocks.forEach(block => { block.visible = ['intro','choose','react','analysis'].includes(G.phase) && selected.id === 'tower'; });
       if (selected.id === 'milk' && props.visible && ['react','analysis'].includes(G.phase) && ['level1','level2'].includes(active()?.approach)) props.children.at(-1).scale.setScalar(Math.max(.15,1-(W-G.pickAt)*.15));
       else if (selected.id === 'milk' && props.children.length) props.children.at(-1).scale.setScalar(1);
     } };
