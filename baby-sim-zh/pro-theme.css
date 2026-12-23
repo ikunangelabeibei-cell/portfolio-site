@@ -464,3 +464,8 @@ body:is([data-phase="choose"],[data-phase="react"]) #recap { left:98px; }   /* b
 #practice .plain-guide { margin:4px 0 12px; font:500 16px/1.6 var(--body); color:var(--ink); }
 #practice .plain-guide.your-words { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; font-size:17px; margin:6px 0; }
 #practice .plain-guide .row-tag { font:600 13px/1.4 var(--body); padding:3px 10px; border-radius:999px; background:var(--soft); }
+.types-row { margin:0 0 12px; } #practice .types-row .types-link { margin-left:0; } #practice .types-row h3 .types-link { margin-left:8px; }
+#practice .ex-card h4 { margin:12px 0 4px; font:700 15.5px/1.4 var(--body); color:var(--ink); }
+#practice .stylepill { background:var(--pill,#8b7d83) !important; color:#fff !important; border-color:transparent !important; }
+#practice .glance-table .stylepill,#practice .type-row .stylepill { opacity:1; }
+#practice .compare-row { display:flex !important; flex-direction:column; gap:12px; overflow:visible; } #practice .compare-card { width:auto !important; min-width:0 !important; max-width:none !important; flex:none; }

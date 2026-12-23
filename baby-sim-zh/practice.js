@@ -1,10 +1,10 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { STAGES, STYLES, LENSES, SCENARIOS, SOURCES, getLens, getVariant, checkpointDirection, imaginedPerspective, responseExplanation, repairSuggestion } from './parenting-model.js';
-import { SCENE_INFO, STAGE_INFO, openingMoods, opener, ON_SCREEN } from './scene-content.js?v=1798003389';
+import { SCENE_INFO, STAGE_INFO, openingMoods, opener, ON_SCREEN } from './scene-content.js?v=1798004220';
 export { STAGES, SCENARIOS } from './parenting-model.js';
-import { createCustomMode } from './custom-ui.js?v=1798003389';
-import { LEVEL_SHORT, bullets, typesButton, typesPanel, toggleTypes, lead, basis } from './analysis-parts.js?v=1798003389';
-import { judgeOwnWords, makeNextRound } from './custom-scenario.js?v=1798003389';
+import { createCustomMode } from './custom-ui.js?v=1798004220';
+import { LEVEL_SHORT, bullets, typesButton, typesPanel, toggleTypes, lead, basis } from './analysis-parts.js?v=1798004220';
+import { judgeOwnWords, makeNextRound } from './custom-scenario.js?v=1798004220';
 import { theoryTag, FRAMEWORKS } from './evidence.js';
 import { THEORY_IDS } from './theory-library.js';
 
@@ -96,15 +96,13 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   // Game-style dialogue layer: the parent's own bubble, a floating reaction burst, and a thought cloud over the child.
   const youBubble = document.createElement('div'); youBubble.id = 'youBubble'; youBubble.className = 'say-bubble you';
   const burst = document.createElement('div'); burst.id = 'burst'; burst.setAttribute('aria-hidden', 'true');
-  const thought = document.createElement('div'); thought.id = 'thought'; thought.setAttribute('aria-hidden', 'true');
   // The opening is told one line at a time; afterwards a short recap stays in the top-left corner.
   const talkBox = document.createElement('section'); talkBox.id = 'talk'; talkBox.hidden = true; talkBox.setAttribute('aria-label', '对话');
   const recapBox = document.createElement('aside'); recapBox.id = 'recap'; recapBox.hidden = true; recapBox.setAttribute('aria-label', '刚才发生的事');
   let talk = null;
   const startTalk = (phase, lines) => { talk = { phase, lines, i: 0 }; };
   const talking = () => !!talk && talk.phase === G.phase;
-  document.getElementById('ui').append(hud, youBubble, burst, thought, talkBox, recapBox);
-  const NEED_ICON = { milk: '🥛', bed: '🌙', store: '🍫', tower: '🧱', share: '🧸' };
+  document.getElementById('ui').append(hud, youBubble, burst, talkBox, recapBox);
   let burstShownFor = -1;
   const header = document.createElement('header');
   header.id = 'appHeader';
@@ -249,10 +247,10 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
   }
   talkBox.onclick = event => { const b = event.target.closest('[data-talk]'); if (!b) return; sound.click(); nextLine(b.dataset.talk === 'skip'); };
   function renderRecap() {
-    const r = talking() ? null : custom.isCustom(G.phase) ? custom.recap() : ['choose','react'].includes(G.phase) ? { title: variant().name, when: round ? `第 ${round + 1} 轮 · 接下来发生的事` : '', text: story[round]?.summary || named(info()?.summary || variant().intro), lens: lens().title } : null;
+    const r = talking() ? null : custom.isCustom(G.phase) ? custom.recap() : ['choose','react'].includes(G.phase) ? { title: variant().name, when: round ? `第 ${round + 1} 轮 · 接下来发生的事` : '', text: story[round]?.summary || (info()?.beats || [variant().intro]).map(named).join('') } : null;
     recapBox.hidden = !r;
     if (!r) return;
-    const html = `<p class="recap-head"><b>${escapeHTML(r.title)}</b><small>${r.when || '刚才发生的事'}</small></p><p>${escapeHTML(r.text)}</p>${r.line ? `<p class="recap-line"><b>${escapeHTML(r.who)}：</b>${escapeHTML(r.line)}</p>` : ''}${r.lens ? `<p class="recap-lens">发展视角：${escapeHTML(r.lens)}（Erikson, 1950）</p>` : ''}`;
+    const html = `<p class="recap-head"><b>${escapeHTML(r.title)}</b><small>${r.when || '刚才发生的事'}</small></p><p>${escapeHTML(r.text)}</p>${r.line ? `<p class="recap-line"><b>${escapeHTML(r.who)}：</b>${escapeHTML(r.line)}</p>` : ''}`;
     recapBox.innerHTML = html;
     if (G.phase !== 'react') { const copy = document.createElement('div'); copy.className = 'recap-inline'; copy.innerHTML = html; panel.querySelector('h2')?.closest('.step-head')?.after(copy) ?? panel.querySelector('h2')?.after(copy); }   // phones show it inside the panel
   }
@@ -326,14 +324,15 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     const best = turn?.choices?.[0];
     return `${escapeHTML(base)}${styleId !== 'level1' && best ? `<span class="tip-example">比如这样说：${escapeHTML(named(best))}</span>` : ''}`;
   };
-  const tipBlock = (...args) => { const [base, example] = tipFor(...args).split('<span class="tip-example">'); return bullets(base) + (example ? `<p class="tip-line">🗣️ ${example.replace('</span>', '')}</p>` : ''); };
+  const tipBlock = (...args) => { const [base, example] = tipFor(...args).split('<span class="tip-example">'); return bullets(base.replace(/[，,；;：:]\s*$/, '。')) + (example ? `<p class="tip-line">🗣️ ${example.replace('</span>', '')}</p>` : ''); };
   const areaList = (styleId, turn) => `<ul class="area-list">${areaChips(styleId, turn)}</ul>`;
   function compareView() {
     const mine = active()?.approach;
-    return `<div class="sheet-head"><button class="icon-btn ghost" data-action="compare-close" aria-label="返回我的结果">${ICON.back}</button><h2>五种回应，结果各不同</h2></div><p class="step-hint">同一个时刻，五种说法。看看${escapeHTML(name)}分别会怎么反应。</p>
+    return `<div class="sheet-head"><button class="icon-btn ghost" data-action="compare-close" aria-label="返回我的结果">${ICON.back}</button><h2>五种回应，结果各不同</h2></div>${lead([['💬', `同一个时刻，<b>五种说法</b>`], ['👶', `看看${escapeHTML(name)}分别<b>会怎么反应</b>`]])}
+      <section class="types-row">${typesButton()}${typesPanel(mine)}</section>
       <div class="compare-row">${STYLES.map((style, k) => `<article class="compare-card ${style.id === mine ? 'mine' : ''}">${pill(style)}${style.id === mine ? `<small class="mine-tag">${active()?.aiEstimated ? '你写的属于这一类' : '你选的是这个'}</small>` : ''}
-        <p class="compare-said">${escapeHTML(choices()[k])}</p>
-        ${replyFor(round, style.id) ? `<p class="compare-reply">${escapeHTML(replyFor(round, style.id))}</p>` : ''}
+        <p class="compare-said">🗣️ ${escapeHTML(choices()[k])}</p>
+        ${replyFor(round, style.id) ? `<p class="compare-reply">👶 ${escapeHTML(replyFor(round, style.id))}</p>` : ''}
         ${heartRow(Math.max(0, Math.min(100, moodAfter(round) + MOOD_STEP[style.id])), 'small')}</article>`).join('')}</div>
       <div class="sheet-actions">${button('返回我的结果','compare-close','next-btn')}${button('换一种回应试试','retry','retry')}</div>`;
   }
@@ -371,14 +370,14 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
         <p class="ex-child"><span>${escapeHTML(name)}</span>${escapeHTML(h.prompt)}</p>
         <p class="ex-you"><span>你</span>${escapeHTML(h.text)}</p>
         ${h.reply ? `<p class="ex-child"><span>${escapeHTML(name)}</span>${escapeHTML(h.reply)}</p>` : ''}
-        <p class="ex-feel">“${escapeHTML(h.analysis?.perspective || imaginedPerspective(h.approach, h.lens))}”</p>
-        ${turn ? areaList(h.approach, turn) : ''}
-        <p class="next-step"><b>${h.approach === 'level5' ? '先保证安全' : '下次可以'}</b> ${tipFor(h.approach, h.lens, turn)}</p></article>`;
+        <p class="ex-feel">💭 “${escapeHTML(h.analysis?.perspective || imaginedPerspective(h.approach, h.lens))}”</p>
+        ${turn ? `<h4>🌱 对成长的影响</h4>${areaList(h.approach, turn)}` : ''}
+        <h4>${h.approach === 'level5' ? '🛟 先保证安全' : '💡 下次可以这样做'}</h4>${tipBlock(h.approach, h.lens, turn)}</article>`;
     }).join('');
     return `<div class="result-top"><p class="kicker">${escapeHTML(variant().name)}</p><h2>练习完成 🎉</h2><p class="step-hint">下面是这次练习的回顾。</p>${heartRow(mood(), 'big')}<p class="feel-note">最后，${escapeHTML(name)}${moodWord(mood())}</p>${moodLine()}</div>
-      ${worst && !['level1','level2'].includes(worst.approach) ? `<p class="next-step"><b>下次可以试试</b> ${repairSuggestion(worst.approach, worst.lens)}</p>` : ''}
+      ${worst && !['level1','level2'].includes(worst.approach) ? `<section class="result-block tip-block"><h3>💡 下次可以试试</h3>${bullets(repairSuggestion(worst.approach, worst.lens))}</section>` : ''}
       <div class="sheet-actions">${other ? `<button class="next-btn" data-scenario="${other.id}">下一个场景：${escapeHTML(getVariant(other, stage, name).name)}</button>` : button('全部场景','library','next-btn')}${button('重玩这个场景','replay','retry')}</div>
-      <h3>每一轮回顾</h3>${cards}
+      <section class="types-row"><h3>📖 每一轮回顾 ${typesButton()}</h3>${typesPanel()}</section>${cards}
       ${disclaimer()}`;
   }
   function sceneTiles() {
@@ -419,7 +418,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
         <p class="sec-title">常见场景练习</p>
         <div class="scene-grid">${sceneTiles()}</div>
       </section>
-      ${theoryTag('场景按孩子所处的发展阶段设计：每个阶段有不同的核心成长任务，同一种回应在不同年龄的效果也不同。', ['erikson'])}
+      ${basis(theoryTag('场景按孩子所处的发展阶段设计：每个阶段有不同的核心成长任务，同一种回应在不同年龄的效果也不同。', ['erikson']))}
       <p class="fine lib-foot">依据 ${THEORY_IDS.length} 篇核对过的研究文献 · ${button('研究依据','research','text-button inline')} · ${button(soundOn ? '声音：开' : '声音：关','sound-toggle','text-button inline')} · <a class="text-button inline" href="../baby-sim/" lang="en">English</a><br>哈佛大学教育研究生院独立研究项目，仅供学习参考。</p>`;
     if (G.phase === 'intro') panel.innerHTML = '';   // told in the dialogue box
     if (G.phase === 'choose') panel.innerHTML = `
@@ -427,19 +426,19 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
       <p class="child-line"><span>${escapeHTML(name)}</span>${escapeHTML(speech())}</p>
       <div class="choices">${order.map((index,position) => `<button class="choice" data-choice="${index}"><b>${String.fromCharCode(65+position)}</b><span>${escapeHTML(choices()[index])}</span></button>`).join('')}</div>
       <div class="tray-links">${button('都不像？自己写一句','custom','text-button')}</div>
-      ${theoryTag('五个选项对应 MAPS 多维养育量表的五个层级：从温暖且有规矩（高支持型），到可能伤害孩子（高风险型）。', ['maps', 'baumrind'])}`;
+      ${basis(theoryTag('五个选项参考 MAPS 多维养育量表编写。', ['maps', 'baumrind']))}`;
     if (G.phase === 'react') {
       const entry = active();
       panel.innerHTML = `${stepHead(3, `${escapeHTML(name)}的反应`, `看看${escapeHTML(name)}听到后会怎样。`, ` · 第 ${round + 1} 轮`)}
         <p class="you-line"><span>你</span>${escapeHTML(entry.text)}</p>
         ${entry.reply ? `<p class="child-line reply"><span>${escapeHTML(name)}</span>${escapeHTML(entry.reply)}</p>` : ''}
         <p class="mood-row">${escapeHTML(name)}的心情 ${delta(moodAfter(round), mood())}</p>
-        ${theoryTag('孩子的反应依据亲子互动研究：大人每一次回应，都会马上影响孩子的情绪和下一步行为。', stage === 'infant' ? ['tronick', 'bowlby-ainsworth'] : ['tronick', 'patterson'])}
-        ${button('看分析 →','analyze','next-btn')}`;
+        ${button('看分析 →','analyze','next-btn')}
+        ${basis(theoryTag('孩子的反应依据亲子互动研究：大人每一次回应，都会马上影响孩子的情绪和下一步行为。', stage === 'infant' ? ['tronick', 'bowlby-ainsworth'] : ['tronick', 'patterson']))}`;
     }
     if (G.phase === 'analysis') panel.innerHTML = analysis();
     if (G.phase === 'summary') panel.innerHTML = summary();
-    if (G.phase === 'journal') panel.innerHTML = `<h2>回忆</h2><p class="step-hint">${journal.length ? `你和${escapeHTML(name)}一起练习过的每一刻，都存在这里（只保存在这个浏览器中）。` : `还没有回忆。完成一个场景后，会自动存在这里。`}</p>${journal.length ? journal.slice().reverse().map(j => `<article class="ex-card"><header><b>${escapeHTML(j.name)}</b><small>${escapeHTML(j.date)}</small></header>${j.question ? `<p class="fine">问题：${escapeHTML(j.question)}</p>` : ''}${j.turns.map(h => `<p class="ex-you"><span>${escapeHTML(styleName(h))}${h.aiEstimated ? ' · AI 估计' : ''}</span>${escapeHTML(h.text)}</p>${h.analysis?.betterResponse ? `<p class="fine">更好的回应方式：${escapeHTML(h.analysis.betterResponse)}</p>` : ''}`).join('')}</article>`).join('') : ''}<div class="sheet-actions">${button(journal.length ? '继续练习' : '去练习','library','next-btn')}${journal.length ? button('下载','download','retry') : ''}</div>`;
+    if (G.phase === 'journal') panel.innerHTML = `<h2>回忆</h2><p class="step-hint">${journal.length ? `你和${escapeHTML(name)}一起练习过的每一刻，都存在这里（只保存在这个浏览器中）。` : `还没有回忆。完成一个场景后，会自动存在这里。`}</p>${journal.length ? journal.slice().reverse().map(j => `<article class="ex-card"><header><b>${escapeHTML(j.name)}</b><small>${escapeHTML(j.date)}</small></header>${j.question ? `<p class="fine">🙋 问题：${escapeHTML(j.question)}</p>` : ''}${j.turns.map(h => `<p class="ex-you"><span>${escapeHTML(styleName(h))}${h.aiEstimated ? ' · AI 估计' : ''}</span>${escapeHTML(h.text)}</p>${h.analysis?.betterResponse ? `<p class="fine">💡 更好的回应方式：${escapeHTML(h.analysis.betterResponse)}</p>` : ''}`).join('')}</article>`).join('') : ''}<div class="sheet-actions">${button(journal.length ? '继续练习' : '去练习','library','next-btn')}${journal.length ? button('下载','download','retry') : ''}</div>`;
     if (G.phase === 'research') panel.innerHTML = `<h2>研究依据</h2><p class="fine">本项目为哈佛大学教育研究生院（Harvard Graduate School of Education）学生的独立研究项目，并非哈佛大学官方产品。</p><p>${stageNote}</p><p>五种回应类型来自一本基于 MAPS 养育框架的练习手册。MAPS 测量七种养育行为；这里的五个层级是一种解读，不是临床分型。婴儿和幼儿的例子是针对更小年龄做的改编。</p><p>爱心、孩子的反应和各个方面都是为了帮助你反思而写的，不是测试，也不是测量。</p><ul class="source-list">${SOURCES.map(s => `<li><a href="${s.url}" target="_blank" rel="noopener">${s.title}</a></li>`).join('')}</ul><p><a href="research/parenting-development-review.md" target="_blank">完整文献综述（英文）</a></p><div class="sheet-actions">${G.chosen && history[round] ? button('回到场景','back-analysis','next-btn') : button('全部场景','library','next-btn')}</div>`;
     panel.scrollTop = 0;
     if (phaseChanged) {
@@ -645,10 +644,6 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
         burst.classList.add('go');
       }
       if (G.phase !== 'react') burst.classList.remove('go');
-      // A thought cloud shows what the child needs while you decide.
-      const wantThought = ['intro', 'choose'].includes(G.phase) && !customOpen && ui.bubble.classList.contains('show');
-      thought.classList.toggle('show', wantThought);
-      if (wantThought) { thought.textContent = NEED_ICON[selected.id] || '💭'; thought.style.left = ui.bubble.style.left; thought.style.top = ui.bubble.style.top; }
       props.visible = ['intro','choose','react','analysis'].includes(G.phase) && selected.id !== 'tower';
       blocks.forEach(block => { block.visible = ['intro','choose','react','analysis'].includes(G.phase) && selected.id === 'tower'; });
       if (selected.id === 'milk' && props.visible && ['react','analysis'].includes(G.phase) && ['level1','level2'].includes(active()?.approach)) props.children.at(-1).scale.setScalar(Math.max(.15,1-(W-G.pickAt)*.15));

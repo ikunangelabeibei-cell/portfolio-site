@@ -649,7 +649,7 @@ TASK: Continue a short parenting story. The parent has answered ${name} once. Wr
 - beats: 2–3 story lines, one short sentence each. The first line links to what the parent just did (for example 「你说完以后，……」). Each line follows logically from the one before. Call the parent “你”, never 妈妈 or 爸爸. Do not include the words in childLine. mood is ${name}'s face: ${FACE_RULE}. Neighbouring lines should differ.
 - childLine: ${name}'s words or signal at the end, realistic for the age stage, at most 25 Chinese characters. It must make sense right after the last beat and need a response.${ctx.stage === 'infant' ? ` ${name} cannot talk: describe sounds and movements only.` : ''}
 - childMood: the face while saying it.
-- summary: one or two sentences, at most 55 Chinese characters: what the parent did, what happened then, and what ${name} wants now.
+- summary: one or two sentences, at most 55 Chinese characters: only what can be seen or heard: what the parent did and what happened then. Never say what ${name} needs, feels inside or has learned, and never hint at what the parent should do.
 - options: exactly five, one per level 1–5, at most 45 Chinese characters each, all answering THIS new moment. They must be five visibly different actions, not five wordings of one idea. The parent speaks as “我”, never 妈妈 or 爸爸, and no brothers, sisters or other people may be invented. level 1 names the feeling, keeps the limit and gives one concrete step or choice; level 2 is kind but vague, or does it for ${name}; level 3 starts with a rule and then drops it; level 4 blames, compares or shames; level 5 is a spoken threat of physical punishment only.
 - Each option's reply: ${name}'s reaction to that option, one short sentence, at most 35 Chinese characters, clearly different for each option.
 
@@ -674,7 +674,7 @@ Return the JSON described in your instructions.`;
     const mood = m => (FACES.includes(m) ? m : 'sad');
     const beats = (Array.isArray(raw?.beats) ? raw.beats : []).map(b => ({ text: cap(b?.text, 160), mood: mood(b?.mood) })).filter(b => b.text).slice(0, 3);
     const options = [1, 2, 3, 4, 5].map(l => (Array.isArray(raw?.options) ? raw.options : []).find(o => Number(o?.level) === l)).map(o => ({ text: cap(o?.text, 160), reply: cap(o?.reply, 120) }));
-    const speech = cap(raw?.childLine, 120), summary = cap(raw?.summary, 160);
+    const speech = cap(raw?.childLine, 120), summary = factsOnly(cap(raw?.summary, 160)) || beats.map(b => b.text).join('');
     if (!beats.length || !speech || !summary || options.some(o => o.text.length < 4 || !o.reply)) throw new Error('故事没有写完，请再试一次。');
     assertChinese([...beats.map(b => b.text), speech, summary, ...options.flatMap(o => [o.text, o.reply])], name + JSON.stringify(history));
     return { beats, speech, mood: mood(raw.childMood), summary, choices: options.map(o => o.text), replies: options.map(o => o.reply) };
@@ -723,6 +723,8 @@ export async function analyzeOwnResponse(intake, ctx = {}, opts = {}) {
 // The faces the child can show
 const FACES = ['happy', 'curious', 'sad', 'cry', 'sleepy'];
 const FACE_RULE = 'happy (smiling, playing, excited), curious (surprised, interested, puzzled), sad (hurt, worried, frustrated), cry (crying or screaming), sleepy (tired)';
+// The recap before a choice must not give the answer away: drop any clause about needs or advice.
+export const factsOnly = text => (String(text || '').match(/[^，。；！？]+[，。；！？]?/g) || []).filter(c => !/需要|应该|不妨|可以试|等着你|等你|修复|安抚|安慰|信任|学会|发现.*能/.test(c)).join('').replace(/[，；]$/, '。');
 // Stray English inside a Chinese line means the text is broken: ask again. The child's own name, and Latin words the parent used, are fine.
 export function assertChinese(texts, allowed = '') {
   const ok = String(allowed).toLowerCase();
@@ -757,7 +759,7 @@ TASK: Write ONE new practice case so the parent can try what they just learned.
 - beats: 2–3 story lines, one short sentence each, telling in order what just happened, ending right before the parent must respond. Do not include the words in childLine. mood is ${name}'s face during that line: ${FACE_RULE}. Let the face change as the story turns; neighbouring lines should differ.
 - childLine: ${name}'s exact words or behavior at that moment, realistic for the age stage. At most 30 Chinese characters, with no new events: those belong in beats.
 - childMood: ${name}'s face while saying childLine, from the same list.
-- summary: one sentence of at most 40 Chinese characters that sums up what happened, including what ${name} wants.
+- summary: one sentence of at most 40 Chinese characters that sums up only what could be seen or heard. Never say what ${name} needs and never hint at what the parent should do.
 - options: exactly five responses, one for each level 1–5, in the parent's first-person words, at most 50 characters each, clearly different from one another. Level 5 is a spoken threat of physical punishment only, never actual violence.
 
 RESPONSE LEVELS:
@@ -785,7 +787,7 @@ export function sanitizePractice(raw) {
   const beats = (Array.isArray(raw.beats) ? raw.beats : []).map(b => ({ text: cap(b?.text, 160), mood: face(b?.mood) })).filter(b => b.text).slice(0, 3);
   const situation = beats.map(b => b.text).join(''), childMood = face(raw.childMood), childLine = cap(raw.childLine, 200);
   if (!situation || !childLine) throw new Error('AI 没有给出练习题，请再试一次。');
-  return { setting: cap(raw.setting, 40) || '练习', situation, beats, childLine, childMood, summary: cap(raw.summary, 90) || situation, options: options.sort((a, b) => a.level - b.level) };
+  return { setting: cap(raw.setting, 40) || '练习', situation, beats, childLine, childMood, summary: factsOnly(cap(raw.summary, 90)) || situation, options: options.sort((a, b) => a.level - b.level) };
 }
 
 export async function makePractice(intake, analysis, ctx = {}, previous = [], opts = {}) {

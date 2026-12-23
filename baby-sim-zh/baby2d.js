@@ -1,6 +1,6 @@
 // The 2D baby: one illustrated child, dressed from the parent's choices and bent in real time by a small shader.
 // Pictures live in ./baby/. Every expression is composed from the same look, so a customised child keeps it when they cry.
-import { shapeFace, eyeBox } from './face.js?v=1798003389';
+import { shapeFace, eyeBox } from './face.js?v=1798004220';
 const DIR = new URL('./baby/', import.meta.url).href;
 const MOODS = ['happy', 'curious', 'sad', 'cry', 'sleepy'];
 const SKIN = [['fair'], [null], [null, 'tan'], ['tan'], ['tan', 'brown'], ['brown'], ['deep']]; // light to dark; pairs are mixed half and half

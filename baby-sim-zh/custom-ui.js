@@ -5,11 +5,11 @@
 // 3) A similar practice case: the parent picks a response, explains why, and gets feedback
 //    on whether the reasoning used what they just learned.
 import { STAGES, STYLES, LENSES, getLens } from './parenting-model.js';
-import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798003389';
+import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js?v=1798004220';
 import { getTheory, formatReference, THEORY_IDS } from './theory-library.js';
 import { theoryTag } from './evidence.js';
 import { pron, follow } from './pronoun.js';
-import { bullets, typesButton, typesPanel, lead } from './analysis-parts.js?v=1798003389';
+import { bullets, typesButton, typesPanel, lead, basis } from './analysis-parts.js?v=1798004220';
 import { knownPlace } from './places.js';
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -120,7 +120,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
       <h2>${escapeHTML(named(S.title))}</h2>${S.hint ? `<p class="field-hint step-hint">${escapeHTML(named(S.hint))}</p>` : ''}
       ${preset}${identity}${S.fields.map(fieldHTML).join('')}
       ${step === 1 ? `<div id="nudgeBox">${nudgeHTML()}</div>` : ''}
-      ${S.tag ? theoryTag(S.tag[0], S.tag[1]) : ''}
+      ${S.tag ? basis(theoryTag(S.tag[0], S.tag[1])) : ''}
       <div class="step-nav">${step ? btn('← 上一步','c-back') : btn('取消','library')}${btn(last ? '开始练习 →' : '下一步 →', last ? 'c-submit' : 'c-next', 'next-btn')}</div>${step === 0 ? FOOTER : ''}`;
   }
   const LOADING = {
@@ -138,7 +138,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     return `<div class="eyebrow">练习题 · 第 1 步（共 2 步）</div><h2>换一件事，试试刚学的</h2>
       <p class="field-hint step-hint">选一个你觉得最好的回应。下一步要写为什么。</p>
       ${order.map((i, pos) => `<button class="opt dialogue-choice" data-cchoice="${i}"><b>${String.fromCharCode(65 + pos)}</b><span>${escapeHTML(pr.options[i].text)}</span></button>`).join('')}
-      ${theoryTag('在新情境中练习并获得即时反馈，能增强家长的自我效能感：相信自己下次也做得到。', ['bandura'])}`;
+      ${basis(theoryTag('在新情境中练习并获得即时反馈，能增强家长的自我效能感：相信自己下次也做得到。', ['bandura']))}`;
   }
   // Practice, step 2: say why.
   function whyHTML() {
@@ -147,14 +147,14 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
       <div class="confirm-line"><div class="confirm-head"><small>你选的回应</small>${btn('重新选','c-repick','text-button')}</div><p>${escapeHTML(practicePick.text)}</p></div>
       <label for="cReason" class="field-label">我的理由</label><textarea id="cReason" rows="4" maxlength="500" placeholder="比如：先说出${pron()}的感受，${pron()}才听得进规矩。">${escapeHTML(reason)}</textarea>
       <div class="step-nav">${btn('← 返回','c-repick')}${btn('提交，看反馈 →','c-submit-why','next-btn')}</div>
-      ${theoryTag('把想法用语言说出来，能帮助把刚学到的做法内化成自己的原则，下次遇到新情况也能用上。', ['vygotsky'])}`;
+      ${basis(theoryTag('把想法用语言说出来，能帮助把刚学到的做法内化成自己的原则，下次遇到新情况也能用上。', ['vygotsky']))}`;
   }
   // Practice result: feedback on the choice and on the reasoning.
   function feedbackHTML() {
     const f = feedback, style = STYLES[practicePick.level - 1], best = practice.options.find(o => o.level === 1);
     const applied = { yes: ['👏 用上了刚学的', 'good'], partly: ['👍 用上了一部分', 'mixed'], no: ['💡 还可以再想想', 'bad'] }[f.applied];
     return `<div class="eyebrow">练习题 · 反馈</div><h2>你的答案</h2>
-      <section class="result-block"><h3>🏷️ 你选的回应 ${typesButton()}</h3>${typesPanel(style.id)}<div class="type-row"><span class="stylepill" style="background:${style.color}">${escapeHTML(style.name)}</span></div><p>${escapeHTML(practicePick.text)}</p>${bullets(escapeHTML(f.choiceFeedback))}
+      <section class="result-block"><h3>🏷️ 你选的回应 ${typesButton()}</h3>${typesPanel(style.id)}<div class="type-row"><span class="stylepill" style="--pill:${style.color}">${escapeHTML(style.name)}</span></div><p>${escapeHTML(practicePick.text)}</p>${bullets(escapeHTML(f.choiceFeedback))}
         ${practicePick.level !== 1 && best ? `<p class="better-pick"><b>最好的选项是：</b>${escapeHTML(best.text)}</p>` : ''}</section>
       <section class="result-block"><h3>✍️ 你的理由</h3><p class="reason-quote">“${escapeHTML(reason || '（没有写）')}”</p><p><span class="applied ${applied[1]}">${applied[0]}</span></p>${bullets(escapeHTML(f.reasonFeedback))}${citeInline(f.theoryId)}</section>
       <section class="result-block tip-block"><h3>📌 记住这一点</h3><p>${escapeHTML(f.tip)}</p></section>
@@ -183,7 +183,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     const cited = [...new Set([...points, ...better].map(x => x.theoryId).concat(a.answer ? a.answerTheoryId : null).filter(id => id && getTheory(id)))];
     const rows = (a.factors || []).map(f => ({ f, factor: factorOf(f.id), d: DIRECTION[f.direction] || DIRECTION.mixed })).filter(r => r.factor);
     const table = `<table class="glance-table"><thead><tr><th scope="col">方面</th><th scope="col">影响</th><th scope="col">具体来说</th></tr></thead><tbody>
-      <tr class="overall"><th scope="row">整体类型</th><td><span class="stylepill" style="background:${style.color}">${escapeHTML(style.name)}</span></td><td>${escapeHTML(a.verdict)}</td></tr>
+      <tr class="overall"><th scope="row">整体类型</th><td><span class="stylepill" style="--pill:${style.color}">${escapeHTML(style.name)}</span></td><td>${escapeHTML(a.verdict)}</td></tr>
       ${rows.map(({ f, factor, d }) => `<tr class="${f.direction}"><th scope="row">${escapeHTML(factor.name)}<small>${escapeHTML(factor.domain)}</small></th><td><span class="effect ${f.direction}">${d.arrow} ${d.label}</span></td><td>${escapeHTML(f.note || factor.focus)}</td></tr>`).join('')}</tbody></table>`;
     const point = pt => {
       const factor = factorOf(pt.factorId);
