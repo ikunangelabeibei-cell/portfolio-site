@@ -676,6 +676,7 @@ Return the JSON described in your instructions.`;
     const options = [1, 2, 3, 4, 5].map(l => (Array.isArray(raw?.options) ? raw.options : []).find(o => Number(o?.level) === l)).map(o => ({ text: cap(o?.text, 160), reply: cap(o?.reply, 120) }));
     const speech = cap(raw?.childLine, 120), summary = cap(raw?.summary, 160);
     if (!beats.length || !speech || !summary || options.some(o => o.text.length < 4 || !o.reply)) throw new Error('故事没有写完，请再试一次。');
+    assertChinese([...beats.map(b => b.text), speech, summary, ...options.flatMap(o => [o.text, o.reply])], name + JSON.stringify(history));
     return { beats, speech, mood: mood(raw.childMood), summary, choices: options.map(o => o.text), replies: options.map(o => o.reply) };
   })(await callGemini(body, { ...opts, config })));
 }
@@ -704,6 +705,7 @@ ${lensBlock(ctx.stage)}`;
   return withOneRetry(async () => retryable(raw => {
     const level = Number(raw?.level), reply = cap(raw?.reply, 120);
     if (!(Number.isInteger(level) && level >= 1 && level <= 5) || !reply) throw new Error('没有得到结果，请再试一次。');
+    assertChinese([reply], name + text);
     return { level, reply };
   })(await callGemini(body, { ...opts, config })));
 }
@@ -721,6 +723,11 @@ export async function analyzeOwnResponse(intake, ctx = {}, opts = {}) {
 // The faces the child can show
 const FACES = ['happy', 'curious', 'sad', 'cry', 'sleepy'];
 const FACE_RULE = 'happy (smiling, playing, excited), curious (surprised, interested, puzzled), sad (hurt, worried, frustrated), cry (crying or screaming), sleepy (tired)';
+// Stray English inside a Chinese line means the text is broken: ask again. The child's own name, and Latin words the parent used, are fine.
+export function assertChinese(texts, allowed = '') {
+  const ok = String(allowed).toLowerCase();
+  for (const t of texts) for (const word of String(t).match(/[A-Za-z]{2,}/g) || []) if (!ok.includes(word.toLowerCase())) throw new Error('文字没有写好，请再试一次。');
+}
 const PRACTICE_SCHEMA = {
   type: 'OBJECT',
   properties: {
@@ -784,7 +791,7 @@ export function sanitizePractice(raw) {
 export async function makePractice(intake, analysis, ctx = {}, previous = [], opts = {}) {
   const body = buildPracticeRequest(intake, analysis, ctx, previous);
   const config = opts.config || await loadGeminiConfig();
-  return withOneRetry(async () => retryable(sanitizePractice)(await callGemini(body, { ...opts, config })));
+  return withOneRetry(async () => retryable(raw => { const p = sanitizePractice(raw); assertChinese([p.situation, p.childLine, p.summary, ...p.options.map(o => o.text)], childName(ctx) + JSON.stringify(intake)); return p; })(await callGemini(body, { ...opts, config })));
 }
 
 const FEEDBACK_SCHEMA = {
