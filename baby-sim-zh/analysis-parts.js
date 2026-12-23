@@ -28,6 +28,6 @@ export function toggleTypes(button) {
   button.textContent = open ? '收起五种类型 ▴' : 'MAPS 框架：点这里看五种类型 ▾';
 }
 // Said wherever a parent is asked for their own reaction. Keep it true: nothing is stored on a server, but answers do go to the AI.
-export const honestNote = (verb = '选') => `<p class="honest-note">❗ 请按真实反应来${verb}，没有对错。<br>🔒 回答保密，不收集、不公开。<small>内容由 AI 处理，请别写真实姓名。</small></p>`;
+export const honestNote = (verb = '选') => `<p class="honest-note">为保证练习的有效性，请按真实反应来${verb}。你的回答不会被公开。</p>`;
 export const lead = items => `<ul class="lead">${items.map(([e, t]) => `<li><span aria-hidden="true">${e}</span>${t}</li>`).join('')}</ul>`;
 export const basis = html => `<details class="basis"><summary>📚 研究依据</summary>${html}</details>`;
