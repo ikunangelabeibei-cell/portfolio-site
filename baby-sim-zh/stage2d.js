@@ -1,21 +1,46 @@
 // The room, the baby and everything about where they sit on the page.
 // The Three.js canvas stays on top and only draws the props (blocks, milk, bed, teddy, cart).
-import { createBaby } from './baby2d.js?v=1797981686';
+import { createBaby } from './baby2d.js?v=1797995149';
 
 const DIR = new URL('./baby/', import.meta.url).href;
-const RUG = { x: .547, y: .85 };                       // where the rug is in the room picture
+// Backgrounds, and where the child sits in each one
+const HOME = { x: .547, y: .85 }, SPOTS = {};
+// What the parent typed about the place decides the background; anything unknown stays in the child's own room.
+const PLACES = [
+  ['store', /超市|商店|便利店|商场|收银|购物/], ['car', /车上|车里|开车|汽车|安全座椅|后座/], ['school', /幼儿园|托班|托儿所|学校|放学|校门|教室|接孩子/],
+  ['room', /卧室|房间|小床|婴儿床|床上/], ['kitchen', /厨房|餐桌|家里吃饭/], ['restaurant', /餐厅|饭店|餐馆|饭馆|咖啡|快餐/], ['playground', /游乐场|游乐园|滑梯|秋千|沙坑|沙池|操场/],
+  ['clinic', /医院|诊所|医生|打针|体检|疫苗|牙科/], ['bath', /浴室|洗澡|卫生间|厕所|洗手间|刷牙|浴缸|马桶/], ['park', /公园|草地|户外|野餐|小区|楼下|路上|街|广场|外面/],
+  ['hall', /玄关|出门|门口|换鞋|穿鞋/], ['living', /客厅|沙发|在家|家里|奶奶家|外婆家|朋友家|亲戚/],
+];
+const READY = new Set(['girl', 'store']);               // backgrounds that exist in ./baby/ as bg-<name>.webp
+const SCENE_BG = { store: 'store', milk: 'kitchen' };
+export const placeFor = text => PLACES.find(([, r]) => r.test(text))?.[0] || 'room';
 const OUTFIT = { strawberry: 'berry' }, HAIR = { bob: 'bowl', pigtails: 'bun' };
-const SHAPE = { round: { w: 1, h: 1, c: 0 }, oval: { w: .965, h: 1.035, c: -.035 }, chubby: { w: 1.045, h: .985, c: .06 } };
 const SCENES = ['intro', 'choose', 'react', 'analysis', 'custom-choose', 'custom-react', 'custom-analysis'];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 export function createStage(canvas) {
   const root = document.createElement('div'); root.id = 'stage'; root.setAttribute('aria-hidden', 'true');
-  root.innerHTML = '<img class="st-room" alt=""><img class="st-room st-store" alt=""><i class="st-shadow"></i><div class="st-baby"><canvas></canvas><canvas></canvas></div><i class="st-night"></i>';
+  root.innerHTML = '<img class="st-room" alt=""><img class="st-room" alt=""><i class="st-shadow"></i><div class="st-baby"><canvas></canvas><canvas></canvas></div><i class="st-night"></i>';
   canvas.before(root);
-  const [room, store] = root.querySelectorAll('img'), shadow = root.querySelector('.st-shadow'), box = root.querySelector('.st-baby'), [cv, fx] = box.children;
-  room.src = DIR + 'room.webp';
+  const rooms = [...root.querySelectorAll('img')], shadow = root.querySelector('.st-shadow'), box = root.querySelector('.st-baby'), [cv, fx] = box.children;
   const baby = createBaby(cv, fx);
+  let gender = 'unspecified', bg = '', top = 0;
+  // Load the next background first, then fade over to it
+  async function show(name) {
+    if (name === bg) return; bg = name;
+    const next = 1 - top, im = rooms[next]; im.classList.remove('on'); im.src = `${DIR}bg-${name}.webp`;
+    try { await im.decode(); } catch { return; }
+    if (bg !== name) return;
+    im.spot = SPOTS[name] || HOME; rooms[top].classList.remove('on'); im.classList.add('on'); top = next;
+  }
+  const background = (...args) => { const name = wanted(...args); return READY.has(name) ? name : READY.has('neutral') ? 'neutral' : 'girl'; };
+  function wanted(phase, scene, place) {
+    const own = gender === 'girl' ? 'girl' : gender === 'boy' ? 'boy' : 'neutral';
+    if (['title', 'welcome'].includes(phase)) return 'neutral';
+    const key = phase.startsWith('custom-') ? placeFor(place) : SCENE_BG[scene] || 'room';
+    return key === 'room' ? own : key;
+  }
   let rect = null, moodAt = -9, lastSaid = '', clock = 0, first = true;
 
   function target(phase) {
@@ -37,9 +62,10 @@ export function createStage(canvas) {
     const { x, y, s } = rect, w = innerWidth, h = innerHeight, cx = x + s * .48, fy = y + s * .86;
     if (box.dataset.s !== s.toFixed(1)) { box.dataset.s = s.toFixed(1); box.style.width = box.style.height = s + 'px'; shadow.style.width = s * .86 + 'px'; shadow.style.height = s * .15 + 'px'; }
     box.style.transform = `translate(${x}px,${y}px)`; shadow.style.transform = `translate(${cx - s * .43}px,${y + s * .85}px)`;
+    for (const im of rooms) { const RUG = im.spot || HOME;
     const bh = Math.max(fy / RUG.y, w <= 700 ? 0 : (h - fy) / (1 - RUG.y),   // on phones the panel covers everything below the rug
       Math.max(cx / RUG.x, (w - cx) / (1 - RUG.x)) * 9 / 16, s * 1.45), bw = bh * 16 / 9;
-    for (const im of [room, store]) { im.style.width = bw + 'px'; im.style.height = bh + 'px'; im.style.transform = `translate(${cx - RUG.x * bw}px,${fy - RUG.y * bh}px)`; }
+      im.style.width = bw + 'px'; im.style.height = bh + 'px'; im.style.transform = `translate(${cx - RUG.x * bw}px,${fy - RUG.y * bh}px)`; }
   }
   // Which picture fits the child's feelings right now
   function pick(emo, t, phase) {
@@ -56,18 +82,18 @@ export function createStage(canvas) {
 
   return {
     baby, get rect() { return rect; },
-    dress(options, look, hairColors, skinIndex) {
+    dress(...args) { gender = args[0].gender[args[1].gender].id; baby.setLook(this.lookFor(...args)); },
+    lookFor(options, look, hairColors, skinIndex) {
       const o = options.outfit[look.outfit].id, h = options.hair[look.hair].id, g = options.gender[look.gender].id;
-      baby.setLook({ outfit: OUTFIT[o] || o, hair: HAIR[h] || h, hairColor: look.hairColor ? hairColors[look.hairColor] : null, skin: skinIndex, bow: g === 'girl' ? 'bow' : g === 'boy' ? 'cap' : null, shape: SHAPE[options.face[look.face].id] });
+      return ({ outfit: OUTFIT[o] || o, hair: HAIR[h] || h, hairColor: look.hairColor ? hairColors[look.hairColor] : null, skin: skinIndex, bow: g === 'girl' ? 'bow' : g === 'boy' ? 'tie' : null, face: options.face[look.face].id, eye: options.eye[look.eye].id, brow: options.brow[look.brow].id, nose: options.nose[look.nose].id });
     },
-    update({ phase, emo, t, dt, bubble }) {
+    update({ phase, emo, t, dt, bubble, place: where = '' }) {
       clock += dt;
       const m = pick(emo, t, phase);
       if (m !== baby.mood && clock - moodAt > .6) { moodAt = clock; baby.setMood(m); }
       place(phase, dt);
       const scene = emo?.scene;
-      if (scene === 'store' && !store.src) store.src = DIR + 'room-store.webp';
-      root.classList.toggle('store', scene === 'store'); root.classList.toggle('night', scene === 'bed');
+      show(background(phase, scene, where)); root.classList.toggle('night', scene === 'bed');
       const said = bubble.classList.contains('show') ? bubble.textContent : '';
       if (said && said !== lastSaid) baby.say(said);
       lastSaid = said;

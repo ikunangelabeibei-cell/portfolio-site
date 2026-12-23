@@ -1,5 +1,6 @@
 // The 2D baby: one illustrated child, dressed from the parent's choices and bent in real time by a small shader.
 // Pictures live in ./baby/. Every expression is composed from the same look, so a customised child keeps it when they cry.
+import { shapeFace, eyeBox } from './face.js?v=1797995149';
 const DIR = new URL('./baby/', import.meta.url).href;
 const MOODS = ['happy', 'curious', 'sad', 'cry', 'sleepy'];
 const SKIN = [['fair'], [null], [null, 'tan'], ['tan'], ['tan', 'brown'], ['brown'], ['deep']]; // light to dark; pairs are mixed half and half
@@ -39,29 +40,41 @@ export async function composeBaby(look, mood, n = 1000) {
     } }
     if (tint && h > .02) { const l = (b[i] * .3 + b[i + 1] * .6 + b[i + 2] * .1) / 255, f = Math.pow(l / .36, .8), most = Math.max(...tint) * f, over = Math.max(0, most - 225), fit = over ? (225 + over * .12) / most : 1, pale = Math.min(.45, over / 400); for (let k = 0; k < 3; k++) { const q = tint[k] * f * fit; b[i + k] += (Math.min(255, q + (238 - q) * pale) - b[i + k]) * h; } }
   }
-  if (look.bow === 'cap') for (let y = 0; y < n * .3; y++) for (let x = Math.floor(n * .2); x < n * .7; x++) { const X = x / n * 1000 - 444, Y = y / n * 1000; if (Y < 190 - X * .12 && Math.hypot(X / 182, (Y - 246) / 150) > 1) b[(y * n + x) * 4 + 3] = 0; } // hair above the hat is tucked in
+  shapeFace(B, n, mood, look);
   const out = canvas(n), g = ctx2(out), k = n / 1000; g.putImageData(B, 0, 0);
   if (bow) {
     g.save(); g.imageSmoothingQuality = 'high';
     if (look.bow === 'bow') { g.translate(545 * k, (look.hair === 'bowl' ? 150 : 158) * k); g.rotate(.42); g.drawImage(bow, -78 * k, -78 * k, 156 * k, 156 * k); }
-    else g.drawImage(bow, 200 * k, -60 * k, 500 * k, 500 * k);
+    else {
+      g.drawImage(bow, 418 * k, 475 * k, 112 * k, 112 * k);
+      if (mood === 'curious') {                    // the hand at the chin stays in front of the bow tie
+        for (let i = 0; i < b.length; i += 4) b[i + 3] *= M[i + 2] / 255;
+        const t = canvas(n); ctx2(t).putImageData(B, 0, 0); g.drawImage(t, 0, 0);
+      }
+    }
     g.restore();
   }
   return out;
 }
 
+// A small picture of the child's face with one choice changed, for the wardrobe
+export async function faceThumb(look, close = false, size = 200) {
+  const c = await composeBaby({ ...look, bow: null }, 'happy', 440), t = canvas(size), g = ctx2(t), k = .44, [x, y, w] = close ? [302, 205, 310] : [215, 85, 440];
+  g.imageSmoothingQuality = 'high'; g.drawImage(c, x * k, y * k, w * k, w * k, 0, 0, size, size); return t;
+}
+
 export function createBaby(cv, fx, { reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches } = {}) {
 const still = reducedMotion, size = Math.min(innerWidth, innerHeight) < 600 ? 800 : 1000;
-const FACE={ // eyes: centre + half size x2; mouth: centre; rub: spot a hand moves around. 1000 x 1000 picture
- happy:{e:[396,347,38,29, 533,320,37,29],m:[478,425],arm:1,rub:[0,0]}, curious:{e:[401,353,40,30, 535,310,37,32],m:[498,422],arm:0,rub:[555,480]},
- sad:{e:[396,350,36,27, 533,325,36,26],m:[492,425],arm:0,rub:[0,0]}, cry:{e:null,m:[486,428],arm:0,rub:[0,0]}, sleepy:{e:null,m:[491,432],arm:0,rub:[604,344]}};
+const FACE={ // mouth: centre; rub: spot a hand moves around. 1000 x 1000 picture
+ happy:{m:[478,425],arm:1,rub:[0,0]}, curious:{m:[498,422],arm:0,rub:[555,480]},
+ sad:{m:[492,425],arm:0,rub:[0,0]}, cry:{m:[486,428],arm:0,rub:[0,0]}, sleepy:{m:[491,432],arm:0,rub:[604,344]}};
 const gl=cv.getContext('webgl2',{premultipliedAlpha:true,alpha:true,antialias:false});
 const VS=`#version 300 es
 in vec2 a;out vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5)*1000.;gl_Position=vec4(a,0,1);}`;
 const FS=`#version 300 es
 precision highp float;in vec2 v;out vec4 o;uniform sampler2D A,B;uniform float mixv,blink,lod;uniform vec4 eA[2],eB[2];
 uniform vec4 body;/* lean, stretch, lift, breath */ uniform vec4 head;/* angle, dx, dy, curl */ uniform vec4 look;/* turn x,y, gaze x,y */
-uniform vec4 limb;/* arm, hand, foot, foot */ uniform vec2 rubv,swing,shape;/* face: width, height */ uniform float cheek;uniform float open,armA,armB;uniform vec4 mA,mB;/* mouth xy, rub xy */
+uniform vec4 limb;/* arm, hand, foot, foot */ uniform vec2 rubv,swing;uniform float open,armA,armB;uniform vec4 mA,mB;/* mouth xy, rub xy */
 vec2 rot(vec2 p,vec2 c,float a){p-=c;float s=sin(a),k=cos(a);return c+vec2(k*p.x+s*p.y,-s*p.x+k*p.y);}
 float bump(vec2 d){float r=dot(d,d);return r<1.?(1.-r)*(1.-r):0.;}
 vec2 lid(vec2 p,vec4 e){if(e.z<1.)return p;const float t=-.2;vec2 q=rot(p,e.xy,t)-e.xy;float x=abs(q.x)/e.z,h=e.w,H=h*2.05;
@@ -73,7 +86,6 @@ vec2 gaze(vec2 q,vec4 e){return e.z<1.?q:q-look.zw*bump((q-e.xy)/(e.zw*1.02));}
 vec4 get(sampler2D T,vec2 q){vec2 m=min(q,1000.-q);return textureLod(T,q/1000.,lod)*smoothstep(3.,8.,min(m.x,m.y));}
 float lash(vec2 q,vec4 e){if(e.z<1.)return 0.;q=rot(q,e.xy,-.2)-e.xy;q/=e.zw;return smoothstep(1.2,.95,length(q*vec2(1.,.9)))*smoothstep(.8,1.,blink);}
 vec4 face(sampler2D T,vec2 q,vec4 e[2],vec4 m){
- {vec2 hc=vec2(478,470);float up=smoothstep(560.,440.,q.y);q=mix(q,hc+(q-hc)/shape,up);q.x=478.+(q.x-478.)/(1.+cheek*bump((q-vec2(470,410))/vec2(300,170)));}
  float c=clamp((150.-q.y)/100.,0.,1.);q.x-=head.w*c*c;                         // hair curl trails behind
  q-=look.xy*bump((q-vec2(470,365))/vec2(205,200));                              // features slide across the head = turning
  if(m.z>1.)q-=rubv*bump((q-m.zw)/105.);
@@ -94,11 +106,11 @@ void main(){vec2 p=v;p.y+=body.z;const vec2 f=vec2(490,890);
  p.y=f.y+(p.y-f.y)/body.y;p.x=f.x+(p.x-f.x)*mix(1.,body.y,.6);
  float chest=exp(-pow((p.y-600.)/130.,2.))*exp(-pow((p.x-480.)/190.,2.));p-=(p-vec2(480,640))*body.w*chest;
  o=mix(pic(A,p,eA,armA,mA,swing.x),pic(B,p,eB,armB,mB,swing.y),mixv);}`;
-const U={},tex=new Map();let sh={w:1,h:1,c:0},look=null,lookKey='',lost=false;
+const U={},tex=new Map();let look=null,lookKey='',lost=false;
 function shader(t,s){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(x));return x}
 function setup(){const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,VS));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,FS));gl.bindAttribLocation(p,0,'a');gl.linkProgram(p);gl.useProgram(p);
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
- for(const n of['A','B','mixv','blink','lod','eA','eB','body','head','look','limb','rubv','open','armA','armB','mA','mB','swing','shape','cheek'])U[n]=gl.getUniformLocation(p,n)}
+ for(const n of['A','B','mixv','blink','lod','eA','eB','body','head','look','limb','rubv','open','armA','armB','mA','mB','swing'])U[n]=gl.getUniformLocation(p,n)}
 setup();
 function upload(c){const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t}
 const jobs=new Map();
@@ -145,7 +157,7 @@ function frame(dt){if(!to)return;dt=Math.min(.05,dt);const m=mood;
  if(T>nextBlink){blinkAt=T;nextBlink=T+(Math.random()<.22?.34:R(1.8,4.6))}const b=T-blinkAt,bl=still?0:S(0,.075,b)*(1-S(.11,.27,b)),z=n=>Z[n].x;
  const F=FACE[prevMood],G=FACE[m],O=[0,0,0,0,0,0,0,0];
  gl.viewport(0,0,w,w);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex.get(from)||tex.get(to));gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tex.get(to));
- gl.uniform1i(U.A,0);gl.uniform1i(U.B,1);gl.uniform1f(U.mixv,k);gl.uniform2f(U.swing,G.arm?0:.75*S(0,.24,a),F.arm?0:.75*(1-S(.05,.42,a)));gl.uniform1f(U.blink,bl);gl.uniform2f(U.shape,sh.w,sh.h);gl.uniform1f(U.cheek,sh.c);gl.uniform1f(U.lod,Math.max(0,Math.log2(1000/w)));gl.uniform4fv(U.eA,F.e||O);gl.uniform4fv(U.eB,G.e||O);
+ gl.uniform1i(U.A,0);gl.uniform1i(U.B,1);gl.uniform1f(U.mixv,k);gl.uniform2f(U.swing,G.arm?0:.75*S(0,.24,a),F.arm?0:.75*(1-S(.05,.42,a)));gl.uniform1f(U.blink,bl);gl.uniform1f(U.lod,Math.max(0,Math.log2(1000/w)));gl.uniform4fv(U.eA,eyeBox(prevMood,look)||O);gl.uniform4fv(U.eB,eyeBox(m,look)||O);
  gl.uniform4f(U.body,z('lean'),z('str'),0,z('br'));gl.uniform4f(U.head,z('ang'),z('hx'),z('hy'),z('curl'));gl.uniform4f(U.look,z('tx'),z('ty'),z('gx'),z('gy'));gl.uniform4f(U.limb,z('arm'),z('hand'),z('f1'),z('f2'));
  gl.uniform2f(U.rubv,z('rx'),z('ry'));gl.uniform1f(U.open,Math.max(-.4,z('open')));gl.uniform1f(U.armA,F.arm);gl.uniform1f(U.armB,G.arm);gl.uniform4f(U.mA,...F.m,...F.rub);gl.uniform4f(U.mB,...G.m,...G.rub);
  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
@@ -160,7 +172,7 @@ function frame(dt){if(!to)return;dt=Math.min(.05,dt);const m=mood;
 return {
   get ready(){return !!to}, get mood(){return mood}, frame,
   get head(){return {x:.478+Z.hx.x/1000+Z.ang.x*.25,y:.09}},
-  setLook(l){const k=JSON.stringify([l.outfit,l.hair,l.hairColor,l.skin,l.bow]);sh=l.shape||{w:1,h:1,c:0};if(k===lookKey)return Promise.resolve(true);look={...l};lookKey=k;return apply(want,true)},
+  setLook(l){const k=JSON.stringify([l.outfit,l.hair,l.hairColor,l.skin,l.bow,l.face,l.eye,l.brow,l.nose]);if(k===lookKey)return Promise.resolve(true);look={...l};lookKey=k;return apply(want,true)},
   setMood(m){if(m!==want||(!to&&look))return apply(m,false)},
   say(text){const n=String(text).replace(/[（(][^）)]*[）)]/g,'').replace(/[^\u4e00-\u9fffA-Za-z]/g,'').length;if(n)talkEnd=T+.3+Math.min(3.2,n*.2)},
   lookAt(x,y){ptr=[x,y].map(v=>Math.max(-1,Math.min(1,v)));ptrAt=T},

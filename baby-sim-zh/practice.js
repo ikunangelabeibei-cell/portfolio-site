@@ -531,6 +531,7 @@ export function createPractice({ G, ui, show, run, THREE, scene, mesh, mat, bloc
     library,
     getName: () => name,
     setName: value => { saveName(value); },
+    place: () => G.phase.startsWith('custom-') ? custom.place() : '',
     // Smoothed emotion weights for the 3D child, or null outside a scene.
     emotion(W, dt) {
       const t = targets(W);

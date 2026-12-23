@@ -352,9 +352,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=Noto+Serif+SC:wght@500;600&family=Figtree:wght@400;500;700&family=Baloo+2:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="simulator-ui.css?v=1797981686">
-<link rel="stylesheet" href="custom-ui.css?v=1797981686">
-<link rel="stylesheet" href="pro-theme.css?v=1797981686">
+<link rel="stylesheet" href="simulator-ui.css?v=1797995149">
+<link rel="stylesheet" href="custom-ui.css?v=1797995149">
+<link rel="stylesheet" href="pro-theme.css?v=1797995149">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -385,12 +385,15 @@
     <nav class="wr-tabs" role="tablist" aria-label="分类">
       <button class="tab" data-cat="gender" role="tab"><span class="wr-ico">👶</span><em>宝宝</em></button>
       <button class="tab" data-cat="face" role="tab"><span class="wr-ico">🙂</span><em>脸型</em></button>
+      <button class="tab" data-cat="eye" role="tab"><span class="wr-ico">👀</span><em>眼睛</em></button>
+      <button class="tab" data-cat="brow" role="tab"><span class="wr-ico"><svg viewBox="0 0 24 24" width="24" aria-hidden="true"><path d="M3 14 Q7 8 11 11 M13 11 Q17 8 21 14" fill="none" stroke="#5a3a22" stroke-width="3" stroke-linecap="round"/></svg></span><em>眉毛</em></button>
+      <button class="tab" data-cat="nose" role="tab"><span class="wr-ico">👃</span><em>鼻子</em></button>
       <button class="tab" data-cat="skin" role="tab"><span class="wr-ico">🎨</span><em>肤色</em></button>
       <button class="tab" data-cat="hair" role="tab"><span class="wr-ico">💇</span><em>发型</em></button>
+      <button class="tab" data-cat="hairColor" role="tab"><span class="wr-ico"><i class="hc-dot"></i></span><em>发色</em></button>
       <button class="tab" data-cat="outfit" role="tab"><span class="wr-ico">👕</span><em>衣服</em></button>
     </nav>
     <div class="wr-cabinet"><div class="wr-grid" id="wrGrid" role="listbox" aria-label="选项"></div></div>
-    <div id="hairColors" class="wr-colors"><span>发色</span><div class="swatches" id="swatches"></div></div>
     <div class="wr-detail" id="wrDetail" aria-live="polite"></div>
     <div class="wr-foot"><button class="dice" id="dice">🎲 随机搭配</button><button class="start" id="startBtn">就穿这身，进入场景 →</button></div>
   </div>
@@ -475,8 +478,9 @@
 
 <script type="module">
 history.scrollRestoration = "manual";
-import { createPractice } from './practice.js?v=1797981686';
-import { createStage } from './stage2d.js?v=1797981686';
+import { createPractice } from './practice.js?v=1797995149';
+import { createStage } from './stage2d.js?v=1797995149';
+import { faceThumb } from './baby2d.js?v=1797995149';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -870,7 +874,7 @@ function skinAt(v, out = new THREE.Color()) {
   const x = clamp(v) * (SKIN_STOPS.length - 1), i = Math.min(SKIN_STOPS.length - 2, Math.floor(x));
   return out.copy(SKIN_STOPS[i]).lerp(SKIN_STOPS[i + 1], x - i);
 }
-const HAIR_COLORS = ['#6b4a33', '#1c1514', '#d9aa5f', '#9a4a2c', '#3a2518'];
+const HAIR_COLORS = ['#6b4a33', '#1c1514', '#e09d55', '#9a4a2c', '#3a2518', '#8f5936'];
 const OUTFITS = {
   duck:       { top: '#ffd46e', belly: '#fff2cc', arms: 'top', legs: '#ffd46e', feet: 'skin' },
   cloud:      { top: '#a9d4f5', belly: '#e6f3fd', arms: 'top', legs: '#a9d4f5', feet: '#ffffff' },
@@ -900,13 +904,44 @@ const topCap = `<path d="M14 33 C14 12 50 12 50 33 Q32 24 14 33 Z" fill="${HC}"/
 const OPTIONS = {
   gender: [
     { id: 'unspecified', name: '不指定', icon: face() + tuftSvg, desc: '不指定性别，场景里用名字称呼宝宝。', tags: ['默认'], say: '我就是我！' },
-    { id: 'girl', name: '女孩', icon: face() + tuftSvg + bowSvg, desc: '小女孩，头上有个粉色蝴蝶结。', tags: ['蝴蝶结'], say: '我有蝴蝶结！' },
-    { id: 'boy', name: '男孩', icon: face() + tuftSvg + `<path d="M17 24 Q32 8 47 24 Z" fill="#7cc6ff"/><rect x="40" y="21" width="12" height="4" rx="2" fill="#7cc6ff"/>`, desc: '小男孩，戴一顶蓝色小帽子。', tags: ['小帽子'], say: '我是男子汉！' },
+    { id: 'girl', name: '女孩', icon: face() + tuftSvg + bowSvg, desc: '小女孩，头上别着一个粉色蝴蝶结发卡。', tags: ['发卡'], say: '看我的小发卡！' },
+    { id: 'boy', name: '男孩', icon: face() + tuftSvg + `<path d="M32 57 l-10 -6 v12 z M32 57 l10 -6 v12 z" fill="#5fa8e0"/><circle cx="32" cy="57" r="3" fill="#3f86c0"/>`, desc: '小男孩，系着一个蓝色小领结。', tags: ['小领结'], say: '看我的小领结！' },
   ],
   face: [
-    { id: 'round', name: '圆脸', icon: face(), scale: [1, 1, 1], cheek: 1, desc: '圆圆的小脸，最常见的宝宝脸。', tags: ['圆润'], say: '捏捏我的脸～' },
-    { id: 'oval', name: '鹅蛋脸', icon: face(15, 21, 3), scale: [0.96, 1.05, 0.98], cheek: 0.85, desc: '稍微长一点的鹅蛋脸，五官更清秀。', tags: ['清秀'], say: '我长大一点啦！' },
-    { id: 'chubby', name: '肉嘟嘟脸', icon: face(21, 17, 6), scale: [1.04, 0.97, 1.02], cheek: 1.3, desc: '肉嘟嘟的大脸蛋，红扑扑的。', tags: ['婴儿肥'], say: '嘿嘿，肉肉的！' },
+    { id: 'round', name: '圆脸', live: true, desc: '下巴圆圆的，最常见的宝宝脸。', tags: ['圆润'], say: '捏捏我的脸～' },
+    { id: 'oval', name: '鹅蛋脸', live: true, desc: '两颊收一点，下巴圆润修长。', tags: ['清秀'], say: '我长大一点啦！' },
+    { id: 'chubby', name: '肉嘟嘟脸', live: true, desc: '脸颊鼓鼓的，肉肉的。', tags: ['婴儿肥'], say: '嘿嘿，肉肉的！' },
+    { id: 'heart', name: '瓜子脸', live: true, desc: '额头宽，下巴尖尖的。', tags: ['小下巴'], say: '我的下巴尖尖的！' },
+    { id: 'square', name: '方圆脸', live: true, desc: '下颌宽一些，下巴平平的。', tags: ['敦实'], say: '我很结实哦！' },
+  ],
+  eye: [
+    { id: 'round', name: '大圆眼', live: true, desc: '又大又圆，亮晶晶的。', tags: ['圆润'], say: '我看见你啦！' },
+    { id: 'almond', name: '杏仁眼', live: true, desc: '上下微微收拢，眼尾稍稍上扬。', tags: ['柔和'], say: '眨眨眼～' },
+    { id: 'single', name: '单眼皮', live: true, desc: '没有双眼皮褶，眼神干净清爽。', tags: ['清爽'], say: '我在看你哦！' },
+    { id: 'phoenix', name: '丹凤眼', live: true, desc: '细长一些，眼尾往上挑。', tags: ['细长'], say: '我是不是很神气？' },
+    { id: 'puppy', name: '下垂眼', live: true, desc: '眼尾微微向下，看着很乖。', tags: ['乖巧'], say: '抱抱我好不好？' },
+    { id: 'small', name: '小圆眼', live: true, desc: '小小的圆眼睛，笑起来很可爱。', tags: ['小巧'], say: '嘿嘿！' },
+  ],
+  brow: [
+    { id: 'natural', name: '自然眉', live: true, desc: '柔和的自然弯眉。', tags: ['自然'], say: '这就是我的眉毛！' },
+    { id: 'straight', name: '平眉', live: true, desc: '平平的一字眉。', tags: ['平直'], say: '平平的～' },
+    { id: 'thick', name: '浓眉', live: true, desc: '又浓又密的眉毛。', tags: ['浓密'], say: '我的眉毛很神气！' },
+    { id: 'light', name: '淡眉', live: true, desc: '浅浅淡淡，像刚长出来的小绒毛。', tags: ['浅淡'], say: '轻轻的～' },
+    { id: 'raised', name: '上扬眉', live: true, desc: '眉尾微微上扬，很有精神。', tags: ['有精神'], say: '我今天很有劲！' },
+  ],
+  nose: [
+    { id: 'button', name: '圆鼻头', live: true, desc: '圆圆的小鼻头。', tags: ['圆润'], say: '碰碰我的鼻子！' },
+    { id: 'small', name: '小巧鼻', live: true, desc: '小小的一点，很精致。', tags: ['小巧'], say: '闻闻看，好香！' },
+    { id: 'high', name: '高鼻梁', live: true, desc: '鼻梁更挺，鼻子稍长一点。', tags: ['挺拔'], say: '我的鼻子高高的！' },
+    { id: 'wide', name: '宽鼻头', live: true, desc: '鼻头宽一些，看着很有福气。', tags: ['饱满'], say: '哼哼～' },
+  ],
+  hairColor: [
+    { id: 'hc0', name: '栗棕色', live: true, desc: '宝宝原本的发色，柔和的栗棕色。', tags: ['发色'], say: '看我的头发！' },
+    { id: 'hc1', name: '黑色', live: true, desc: '乌黑发亮的黑头发。', tags: ['发色'], say: '看我的头发！' },
+    { id: 'hc2', name: '金色', live: true, desc: '暖暖的浅金色。', tags: ['发色'], say: '看我的头发！' },
+    { id: 'hc3', name: '红棕色', live: true, desc: '带一点红的棕色。', tags: ['发色'], say: '看我的头发！' },
+    { id: 'hc4', name: '深棕色', live: true, desc: '接近黑色的深棕。', tags: ['发色'], say: '看我的头发！' },
+    { id: 'hc5', name: '浅棕色', live: true, desc: '阳光下浅浅的棕色。', tags: ['发色'], say: '看我的头发！' },
   ],
   hair: [
     { id: 'tuft', name: '小呆毛', icon: face() + tuftSvg, desc: '头顶一撮翘起来的小呆毛。', tags: ['0–1 岁'], say: '呆毛立起来了！' },
@@ -931,7 +966,7 @@ const OPTIONS = {
 
 let faceParams = FACE_PARAMS.round;
 function applyLook(st) {
-  const O = OUTFITS[OPTIONS.outfit[st.outfit].id], F = OPTIONS.face[st.face];
+  const O = OUTFITS[OPTIONS.outfit[st.outfit].id], F = { scale: [1, 1, 1], cheek: 1 };
   skinAt(st.skin, skin.color);
   hairMat.color.set(HAIR_COLORS[st.hairColor]);
   const paint = (m, c) => c === 'skin' ? m.color.copy(skin.color) : m.color.set(c === 'top' ? O.top : c);
@@ -940,8 +975,8 @@ function applyLook(st) {
   belly.visible = !O.skirt;
   skirt.visible = hem.visible = !!O.skirt; sash.visible = !!O.sash;
   sleeves.forEach(m => m.visible = !!O.sleeves);
-  faceParams = FACE_PARAMS[F.id];
-  headMesh.geometry = HEAD_GEOS[F.id];
+  faceParams = FACE_PARAMS.round;
+  headMesh.geometry = HEAD_GEOS.round;
   head.scale.set(...F.scale);
   for (const c of cheeks) {
     const d = new THREE.Vector3(c.userData.side * 0.52, -0.3, 0.8).normalize();
@@ -1036,11 +1071,11 @@ const ui = {
   h1: $('h1'), sc0: $('sc0'), insight: $('insight'), saved: $('saved'), creator: $('creator'), startBtn: $('startBtn'),
 };
 // the baby's look, edited live by the player
-const live = { tab: 'gender', gender: 0, face: 0, hair: 0, outfit: 0, hairColor: 0, skin: 1 / 6 };
+const live = { tab: 'gender', gender: 0, face: 0, eye: 0, brow: 0, nose: 0, hair: 0, outfit: 0, hairColor: 0, skin: 1 / 6 };
 const LOOK_KEY = 'baby-sim-look-zh'; let lookSaved = '';
 try {
   const saved = JSON.parse(localStorage.getItem(LOOK_KEY));
-  for (const k of ['gender', 'face', 'hair', 'outfit']) if (OPTIONS[k][saved[k]]) live[k] = saved[k];
+  for (const k of ['gender', 'face', 'eye', 'brow', 'nose', 'hair', 'outfit']) if (OPTIONS[k][saved[k]]) live[k] = saved[k];
   if (HAIR_COLORS[saved.hairColor]) live.hairColor = saved.hairColor;
   if (saved.skin >= 0 && saved.skin <= 1) live.skin = saved.skin;
 } catch {}
@@ -1054,25 +1089,33 @@ let W = 0;         // wall clock (idle motion), separate from the story clock
 
 const cr = {
   tabs: [...document.querySelectorAll('#creator .tab')], grid: $('wrGrid'), detail: $('wrDetail'),
-  hairColors: $('hairColors'), swatches: $('swatches'),
 };
-cr.swatches.innerHTML = HAIR_COLORS.map((c, i) => `<button class="swatch" data-i="${i}" style="background:${c}" aria-label="发色 ${i + 1}"></button>`).join('');
 const skinIndex = v => Math.round(clamp(v) * (SKIN_HEX.length - 1));
 const selIndex = st => st.tab === 'skin' ? skinIndex(st.skin) : st[st.tab];
-let builtCat = '', builtSel = -1, builtColor = -1;
+let builtCat = '', builtSel = -1, builtLook = '', drawing = 0;
+// Face, eyes, brows, nose and hair colour are shown on the child's own face
+async function drawThumbs(st) {
+  const run = ++drawing, tab = st.tab, base = { ...st };
+  for (const [i, el] of [...cr.grid.children].entries()) {
+    const pic = await faceThumb(stage.lookFor(OPTIONS, { ...base, [tab]: i }, HAIR_COLORS, skinIndex(base.skin)), ['eye', 'brow', 'nose'].includes(tab)).catch(() => null);
+    if (run !== drawing || !pic) return;
+    el.firstElementChild.replaceChildren(pic);
+    await new Promise(r => setTimeout(r));
+  }
+}
 const lookSay = st => OPTIONS[st.tab][selIndex(st)]?.say || '';
 function renderCreator(st) {
   const idx = selIndex(st);
-  if (builtCat === st.tab && builtSel === idx && builtColor === st.hairColor) return;
+  const { tab: _, [st.tab]: __, ...others } = st, look = JSON.stringify(others);
+  if (builtCat === st.tab && builtSel === idx && builtLook === look) return;
   cr.tabs.forEach(b => { const on = b.dataset.cat === st.tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
   const opts = OPTIONS[st.tab];
-  if (builtCat !== st.tab) cr.grid.innerHTML = opts.map((o, i) => `<button class="wr-item" role="option" data-i="${i}"><span class="wr-art"><svg viewBox="0 0 64 64" aria-hidden="true">${o.icon}</svg></span><span class="wr-label">${o.name}</span></button>`).join('');
+  if (builtCat !== st.tab) cr.grid.innerHTML = opts.map((o, i) => `<button class="wr-item" role="option" data-i="${i}"><span class="wr-art">${o.live ? '' : `<svg viewBox="0 0 64 64" aria-hidden="true">${o.icon}</svg>`}</span><span class="wr-label">${o.name}</span></button>`).join('');
   [...cr.grid.children].forEach((el, i) => { el.classList.toggle('sel', i === idx); el.setAttribute('aria-selected', String(i === idx)); });
   const o = opts[idx];
   cr.detail.innerHTML = o ? `<b>✦ ${o.name}</b><p>${o.desc || ''}</p><div class="wr-tags">${(o.tags || []).map(t => `<span>${t}</span>`).join('')}</div>` : '';
-  cr.hairColors.style.display = st.tab === 'hair' ? '' : 'none';
-  [...cr.swatches.children].forEach((el, i) => el.classList.toggle('sel', i === st.hairColor));
-  builtCat = st.tab; builtSel = idx; builtColor = st.hairColor;
+  if (opts[0].live && (builtCat !== st.tab || builtLook !== look)) drawThumbs(st); else if (!opts[0].live) drawing++;
+  builtCat = st.tab; builtSel = idx; builtLook = look;
 }
 const show = (el, on) => { el.classList.toggle('show', on); el.inert = !on; el.setAttribute('aria-hidden', String(!on)); };
 
@@ -1200,9 +1243,8 @@ cr.grid.onclick = e => {
   if (live.tab === 'skin') live.skin = OPTIONS.skin[i].v; else live[live.tab] = i;
   popAt = W;
 };
-cr.swatches.onclick = e => { const b = e.target.closest('.swatch'); if (b) { live.hairColor = +b.dataset.i; popAt = W; } };
 $('dice').onclick = () => {
-  for (const k of ['gender', 'face', 'hair', 'outfit']) live[k] = Math.floor(Math.random() * OPTIONS[k].length);
+  for (const k of ['gender', 'face', 'eye', 'brow', 'nose', 'hair', 'outfit']) live[k] = Math.floor(Math.random() * OPTIONS[k].length);
   live.hairColor = Math.floor(Math.random() * HAIR_COLORS.length); live.skin = Math.floor(Math.random() * SKIN_HEX.length) / (SKIN_HEX.length - 1); popAt = W;
 };
 $('beginBtn').onclick = () => { if (G.phase === 'title') { G.phase = 'create'; run(['play', CREATE_AT]); } };
@@ -1227,7 +1269,7 @@ rTabs.forEach((el, i) => { el.onclick = () => { if (i <= G.rs) { G.rs = i; G.rsA
 $('replayBtn').onclick = () => { resetRun(); startStory(); };
 $('redesignBtn').onclick = () => { resetRun(); G.phase = 'create'; run(['jump', CREATE_AT]); };
 $('restartBtn').onclick = () => {
-  resetRun(); Object.assign(live, { tab: 'gender', gender: 0, face: 0, hair: 0, outfit: 0, hairColor: 0, skin: 0.5 });
+  resetRun(); Object.assign(live, { tab: 'gender', gender: 0, face: 0, eye: 0, brow: 0, nose: 0, hair: 0, outfit: 0, hairColor: 0, skin: 0.5 });
   G.phase = 'title'; run(['jump', -INTRO], ['play', -INTRO + 3.0]);
 };
 const HABIT_TEXT = [
@@ -1358,7 +1400,7 @@ function update(t, W, dt) {
   const hello = pulse(t, -INTRO + 3.4, -INTRO + 6.2, 0.4);
   const reach = smooth(3.8, 5.2, t) * (1 - smooth(6.0, 6.7, t)), tap = pulse(t, 5.4, 5.9, 0.2);
 
-  stage.update({ phase: G.phase, emo, t, dt, bubble: ui.bubble });
+  stage.update({ phase: G.phase, emo, t, dt, bubble: ui.bubble, place: practice.place() });
 
   blocks.forEach((b, i) => { poseBlock(i, t); if (t < 0) b.scale.setScalar(Math.max(0.001, smooth(-1.2, -0.2, t))); });
 

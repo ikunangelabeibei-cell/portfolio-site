@@ -274,6 +274,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
     start() { errors = {}; step = 0; if (isEmpty()) loadPreset(); go('custom-intake'); },
     isCustom: phase => String(phase).startsWith('custom-'),
     childLine: () => (G.phase === 'custom-choose' ? practice?.childLine : analysis?.childLine) || '',
+    place: () => !['custom-intake', 'custom-loading', 'custom-analysis', 'custom-practice-loading'].includes(G.phase) && practice?.setting ? practice.setting : String(intake.where || ''),
     setting: () => (G.phase === 'custom-choose' ? practice?.setting : analysis?.setting) || '我的真实情境',
     html() {
       switch (G.phase) {
