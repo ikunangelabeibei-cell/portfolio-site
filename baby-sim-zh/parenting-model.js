@@ -1,5 +1,6 @@
 // Educational content informed by research/parenting-development-review.md.
 // These are authored examples, not MAPS questionnaire items or validated outcome scores.
+import { say, follow } from './pronoun.js';
 export const SOURCES = [
   {title:'MAPS 养育框架：Parent & Forehand (2017)',url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC5646703/'},
   {title:'埃里克森发展阶段：APA Dictionary',url:'https://dictionary.apa.org/eriksons-eight-stages-of-psychosocial-development'},
@@ -188,7 +189,8 @@ export function checkpointDirection(styleId,factorId,relevant=true) {
  if(styleId==='level5')return {kind:'safety',label:'有安全风险',position:10};
  return {kind:'unshown',label:'未涉及',position:null};
 }
-export function imaginedPerspective(styleId,lens) {
+export const imaginedPerspective=(styleId,lens)=>say(imaginedPerspectiveText(styleId,lens));
+function imaginedPerspectiveText(styleId,lens) {
  const texts={
  trust:['（想象）我一难受，妈妈就来了。我不怕了。','（想象）妈妈就在旁边，我慢慢安静下来了。','（想象）我哭了，妈妈会来吗？我不知道。','（想象）好大的声音，我好害怕。','（想象）我好害怕，谁来保护我？'],
  autonomy:['我自己来！妈妈在旁边帮我。','妈妈让我自己试，挺好的。可是接下来怎么做呀？','刚才说不行，现在又行了？到底听哪个呀？','我一动手，是不是就要挨骂？','我好怕，我会不会被打？'],
@@ -199,7 +201,8 @@ export function imaginedPerspective(styleId,lens) {
  const idx=STYLES.findIndex(s=>s.id===styleId);
  return idx<0?'孩子听到这句话，可能会有好几种感受。这个练习还没法替她猜。':texts[lens][idx];
 }
-export function responseExplanation(styleId,lens) {
+export const responseExplanation=(styleId,lens)=>say(responseExplanationText(styleId,lens));
+function responseExplanationText(styleId,lens) {
  const style=STYLES.find(s=>s.id===styleId);
  if(!style)return '这个回应还没有归类。可以想一想：这句话接住孩子的情绪了吗？给她需要的帮助了吗？';
  if(lens==='trust')return ({
@@ -217,7 +220,8 @@ export function responseExplanation(styleId,lens) {
  })[lens];
  return style.why;
 }
-export function repairSuggestion(styleId,lens) {
+export const repairSuggestion=(styleId,lens)=>say(repairSuggestionText(styleId,lens));
+function repairSuggestionText(styleId,lens) {
  if(lens==='trust')return ({
   level1:'继续这样做：留意她的信号，用平静、熟悉的方式哄她。',
   level2:'停下来看一看：她是在伸手、扭头，还是越哭越凶？再稳稳地抱住她，轻声说：“妈妈在。”',
@@ -229,3 +233,4 @@ export function repairSuggestion(styleId,lens) {
  if(styleId==='level1' && lens==='industry')return '先夸她的努力，再陪她练一个能做到的下一步。比如：“你刚才一直没放弃。我们先试试这一步。”';
  return STYLES.find(s=>s.id===styleId)?.repair || '先听她说，再讲一条合理的规矩，然后给一个能做到的下一步。';
 }
+follow(STAGES,LENSES,STYLES,SCENARIOS);

@@ -1,4 +1,5 @@
 // Plain-language scene framing and authored child reactions for each variant in parenting-model.js. Illustrative only, not predicted outcomes.
+import { follow } from './pronoun.js';
 export const STAGE_INFO = {
   infant:{short:'婴儿',ages:'0–1',icon:'🍼',blurb:'吃奶、睡觉、哭闹，慢慢学会信任你。'},
   toddler:{short:'幼儿',ages:'1–3',icon:'🧸',blurb:'开始说话，脾气说来就来，什么都要“我自己来”。'},
@@ -160,3 +161,4 @@ SCENE_INFO.bed.teen.extraTurns=[
  xturn('这个计划我们试了一周了。能看看效果怎么样吗？', ['“好啊。你觉得哪里有用，想改哪里？我也说说我看到的。”','“行啊，看着还可以。”','“我是说过要一起看看……算了，这个计划别管了。”','“没什么好看的。照我的规矩来就是了。”','“你再提手机的事，我就扇你。”'],['trust','decisions','boundaries','voice'],
   ['“平时晚上还行，周五比较难。周五能调一下吗？”','“嗯，我觉得还可以。”','“那我们定计划不是白定了？”朵朵皱起眉头。','“那当初定它干嘛？”朵朵走出了房间。','朵朵不再提这事，一晚上都躲着你。']),
 ];
+follow(STAGE_INFO, SCENE_INFO);

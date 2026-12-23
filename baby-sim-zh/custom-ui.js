@@ -8,6 +8,7 @@ import { STAGES, STYLES, LENSES, getLens } from './parenting-model.js';
 import { validateIntake, wordingNudges, analyzeOwnResponse, makePractice, judgePractice, ConfigMissingError } from './custom-scenario.js';
 import { getTheory, formatReference, THEORY_IDS } from './theory-library.js';
 import { theoryTag } from './evidence.js';
+import { pron, follow } from './pronoun.js';
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DRAFT_KEY = 'baby-sim-custom-draft-zh';
@@ -36,6 +37,7 @@ const STEPS = [
     { id:'parentDid', label:'你说了什么、做了什么', placeholder:'比如：我说“快起来！别人都在看你呢。”' },
     { id:'question', label:'你最想知道什么？（可选）', placeholder:'比如：怎么说她才会平静下来？', set:true, chips:['那一刻我具体该说什么？','怎么坚持规矩，又不让孩子崩溃？','我自己火上来时怎么冷静？','事后怎么修复关系？'] }] },
 ];
+follow(PRESETS, STEPS);
 const STEP_REQUIRED = { 1:['what'], 2:['parentDid'] };
 // Retry once on a timeout or a temporary Gemini 5xx ("high demand"); both usually clear within seconds.
 const withRetry = async fn => { try { return await fn({ timeoutMs: 45000 }); } catch (e) { if (!e?.timeout && !(e?.status >= 500)) throw e; if (!e?.timeout) await new Promise(r => setTimeout(r, 2500)); return fn({ timeoutMs: 50000 }); } };
@@ -48,6 +50,9 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
   // presetStage is set while the fields still hold an untouched example, so changing age swaps the example.
   let presetStage = null;
   const loadPreset = () => { intake = { ...PRESETS[getStage()] }; presetStage = getStage(); saveDraft(); };
+  // Still this age's example word for word (whichever pronoun it was filled in with)
+  const same = v => String(v || '').replaceAll('她', '他');
+  const untouched = () => { const p = PRESETS[getStage()]; return Object.keys({ ...p, ...intake }).every(k => same(p[k]) === same(intake[k])); };
   const isEmpty = () => !Object.values(intake).some(v => String(v || '').trim());
   let errors = {};
   let step = 0;
@@ -138,9 +143,9 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
   // Practice, step 2: say why.
   function whyHTML() {
     return `<div class="eyebrow">练习题 · 第 2 步（共 2 步）</div><h2>你为什么选这个？</h2>
-      <p class="field-hint step-hint">用一两句话说说理由。想想刚才学到的：孩子需要什么？这句话能帮到她什么？</p>
+      <p class="field-hint step-hint">用一两句话说说理由。想想刚才学到的：孩子需要什么？这句话能帮到${pron()}什么？</p>
       <div class="confirm-line"><div class="confirm-head"><small>你选的回应</small>${btn('重新选','c-repick','text-button')}</div><p>${escapeHTML(practicePick.text)}</p></div>
-      <label for="cReason" class="field-label">我的理由</label><textarea id="cReason" rows="4" maxlength="500" placeholder="比如：先说出她的感受，她才听得进规矩。">${escapeHTML(reason)}</textarea>
+      <label for="cReason" class="field-label">我的理由</label><textarea id="cReason" rows="4" maxlength="500" placeholder="比如：先说出${pron()}的感受，${pron()}才听得进规矩。">${escapeHTML(reason)}</textarea>
       <div class="step-nav">${btn('← 返回','c-repick')}${btn('提交，看反馈 →','c-submit-why','next-btn')}</div>
       ${theoryTag('把想法用语言说出来，能帮助把刚学到的做法内化成自己的原则，下次遇到新情况也能用上。', ['vygotsky'])}`;
   }
@@ -271,7 +276,7 @@ export function createCustomMode({ G, run, getStage, setStage, getName, setName,
   }
 
   return {
-    start() { errors = {}; step = 0; if (isEmpty()) loadPreset(); go('custom-intake'); },
+    start() { errors = {}; step = 0; if (isEmpty() || untouched()) loadPreset(); go('custom-intake'); },
     isCustom: phase => String(phase).startsWith('custom-'),
     childLine: () => (G.phase === 'custom-choose' ? practice?.childLine : analysis?.childLine) || '',
     place: () => !['custom-intake', 'custom-loading', 'custom-analysis', 'custom-practice-loading'].includes(G.phase) && practice?.setting ? practice.setting : String(intake.where || ''),
